@@ -59,7 +59,8 @@ def newest_link(page):
         for m in re.finditer(r"(?:https://www\.ena\.lt/)?(uploads/[\w./-]*?DK-(20\d{6})\.xlsx)", text):
             found[m.group(2)] = "https://www.ena.lt/" + m.group(1)
     if not found:
-        raise Problem("LEA puslapyje nerasta kainų failo nuorodos")
+        title = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
+        raise Problem("LEA puslapyje nerasta kainų failo nuorodos (gauta %d ženklų, pavadinimas: %s)" % (len(page), clean(title.group(1)) if title else page[:200]))
     return found[max(found)]
 
 
