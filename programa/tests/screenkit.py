@@ -40,7 +40,7 @@ class Screen:
         self.app.setFont(QFont("Segoe UI" if os.name == "nt" else "Open Sans"))      # a plain font, about as wide as the unit's; without this it is the first in the folder
         self.warnings, self.pictures = [], pictures
         self.view = QQuickView()
-        self.view.engine().warnings.connect(lambda w: self.warnings.extend(x.toString() for x in w))
+        self.view.engine().warnings.connect(lambda w: self.warnings.extend(x.toString() for x in w if "Implicitly defined onFoo" not in x.toString()))      # the newer way of writing it is not known to Qt 5.1
         self.view.setSource(QUrl.fromLocalFile(os.path.join(QML, "main.qml")))
         if self.view.errors():
             raise SystemExit("\n".join(e.toString() for e in self.view.errors()))

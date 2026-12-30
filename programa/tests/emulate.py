@@ -241,7 +241,8 @@ def run(t):
     return moved
 
 
-WHERE, NAME = (48.2, 16.37), "Vienna"
+LITHUANIA = os.environ.get("VIETA") == "LT"             # VIETA=LT: Vilnius, and what is only there
+WHERE, NAME = ((54.6872, 25.2797), "Vilnius") if LITHUANIA else ((48.2, 16.37), "Vienna")
 results = []
 def check(name, ok, detail=""): results.append(ok); print("%s  %s%s" % ("ok  " if ok else "FAIL", name, "" if ok else "  -> %s" % str(detail)[:700]), flush=True)
 
@@ -269,6 +270,10 @@ def user():
         check("the ARM program fetches real prices over its own TLS", g["priced"] and len(n) == 1 and len(c) == 1, (s["error"], log[-8:]))
         if n and c: print("      nearest %s %d m %d, cheapest %s %d m %d" % (n[0]["name"], n[0]["m"], n[0]["price"], c[0]["name"], c[0]["m"], c[0]["price"]), flush=True)
         priced = [i["price"] for i in g["items"] if i["price"]]; check("the cheapest is the lowest of the list", c and c[0]["price"] == min(priced), priced[:5])
+        if LITHUANIA and n and c:
+            k = [i for i in g["items"] if not i["cheapest"]][-1]; call("POST", "favourite", id=k["id"], on=1); call("POST", "discount", chain=k["name"], off=300); g = call("GET", "stations", km=25); f = g["items"][0]
+            check("a favourite and a discount on the ARM program", (f["id"], f["fav"], f["off"], f["price"]) == (k["id"], True, 300, k["price"] - 300), f); h = call("GET", "chains")["chains"]
+            check("the chains, the biggest first", len(h) > 5 and h[0]["count"] == max(x["count"] for x in h) and [x["off"] for x in h if x["name"] == k["name"]] == [300], h[:3]); check("farther out there are more", len(g["items"]) > 105, len(g["items"]))
     except Exception: check("no surprise", False, traceback.format_exc())
     results.append(None)
 

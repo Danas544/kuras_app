@@ -4,8 +4,10 @@ import QtQuick 2.0
 Rectangle {
     id: r
     property var v: app.verdict()
-    visible: v !== null; radius: 16; color: v && v.yes ? "#12402a" : "#43351a"; border.width: 2; border.color: v && v.yes ? "#35c46f" : "#ffc85a"
-    MouseArea { anchors.fill: parent; enabled: r.v !== null && r.v.to !== null; onClicked: app.chosen = r.v.to }
-    T { x: 18; y: 8; width: parent.width - 36; kind: "head"; color: r.v && r.v.yes ? "#7fe7a8" : "#ffd98a"; text: r.v ? r.v.head : "" }
-    T { x: 18; y: 42; width: parent.width - 36; kind: "small"; text: r.v ? r.v.text : "" }
+    property color tone: v && v.yes ? app.good : app.warm
+    visible: v !== null; radius: 20; color: touch.pressed ? app.pressed : v && v.yes ? "#1f4539" : "#463c27"
+    MouseArea { id: touch; anchors.fill: parent; enabled: r.v !== null && r.v.to !== null; onClicked: app.chosen = r.v.to }
+    T { x: 22; y: 8; width: parent.width - 76; kind: "head"; font.pixelSize: 24; color: r.tone; text: r.v ? r.v.head : "" }
+    T { x: 22; y: 39; width: parent.width - 76; kind: "small"; color: "#d5dfe4"; text: r.v ? r.v.text : "" }
+    Ic { visible: r.v !== null && r.v.to !== null; name: "chevron_right"; size: 34; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter }
 }

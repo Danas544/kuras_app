@@ -56,6 +56,49 @@ def lietuva():
 
 
 @test
+def savos():
+    f, u = start({LT: lithuania(VILNIUS)}, "vilnius", link=True); g = u.stations(lambda g: g["priced"]); by = lambda g, n: [i for i in g["items"] if i["name"] == n][0]
+    check("a full tank is what is reckoned with", u.get("state")["settings"]["fill"] == "50", u.get("state")["settings"])
+    check("no favourites or discounts to begin with", not any(i["fav"] or i["off"] for i in g["items"]), g["items"])
+    u.post("discount", chain="Artima Brangi", off=250); g = u.stations(lambda g: by(g, "Artima Brangi")["off"]); a = by(g, "Artima Brangi")
+    check("a discount is taken off, and can make a station the cheapest", (a["price"], a["off"], a["cheapest"], a["best"]) == (1549, 250, True, True) and marked(g, "base")["saves"] == 0, a)
+    check("no other chain gets it", by(g, "Pigi Toliau")["price"] == 1599 and not by(g, "Pigi Toliau")["off"], g["items"])
+    check("what cannot be a discount is refused", not u.post("discount", chain="Artima Brangi", off=301)["ok"] and not u.post("discount", chain="", off=10)["ok"] and not u.post("discount", chain="Artima Brangi")["ok"])
+    c = u.get("chains")["chains"]; check("the chains: small ones only when they have a discount", [(x["name"], x["count"], x["off"]) for x in c] == [("Artima Brangi", 1, 250)], c)
+    k = 9; u.post("favourite", id=k, on=1); g = u.stations(lambda g: g["items"][0]["fav"]); check("a favourite is the first, however far", g["items"][0]["name"] == "Kauno Pigiausia" and g["items"][0]["m"] > 80000, g["items"][0])
+    check("and is not the cheapest here", not g["items"][0]["cheapest"] and marked(g, "cheapest")["name"] == "Artima Brangi", g["items"][0])
+    u.post("set", key="mode", value="charge"); f.answer[OSM] = osm([(9, 54.6881, 25.2801, {"amenity": "charging_station", "name": "Kita"})]); g = u.stations(lambda g: g["loaded"] and g["items"]); check("the number of a station is of one source only", not g["items"][0]["fav"], g["items"]); u.post("set", key="mode", value="fuel")
+    u.kill(); u.start(); g = u.stations(lambda g: g["priced"]); check("both are there after a restart", g["items"][0]["fav"] and by(g, "Artima Brangi")["off"] == 250, g["items"][:2])
+    u.post("favourite", id=k, on=0); u.post("discount", chain="Artima Brangi", off=0); g = u.stations(lambda g: not g["items"][0]["fav"]); check("and can be taken away", not any(i["off"] for i in g["items"]) and not u.get("chains")["chains"], g["items"])
+    p = os.path.join(u.data, "settings.json"); u.kill(); s = open(p, encoding="utf-8").read(); open(p, "w", encoding="utf-8").write(s.replace('"tank":1,', "").replace('"fill":"50"', '"fill":"40"')); u.start(); check("40 litres that nobody chose become the tank", u.get("state")["settings"]["fill"] == "50")
+    u.post("set", key="fill", value="40"); u.kill(); u.start(); check("40 litres that were chosen stay", u.get("state")["settings"]["fill"] == "40")
+    u.kill(); open(os.path.join(u.data, "mine.json"), "w").write("{broken"); u.start(); check("a broken file does no harm", u.get("state")["version"] and not u.get("chains")["chains"]); u.end()
+
+
+@test
+def toli():
+    near = [(2 * i + 1, 54.6872 + 0.0006 * i, 25.2797, "Arti %d" % i, 1.7, 1.8, 0) for i in range(100)]; far = [(2 * i + 1001, 54.8990 + 0.001 * i, 23.9, "Kaune %d" % i, 1.4, 1.5, 0) for i in range(41)]
+    f, u = start({LT: lithuania(near + far + [(5001, 54.8400, 25.2797, "Už 17 km", 1.2, 1.5, 0)])}, "vilnius", link=True); g = u.stations(lambda g: g["priced"]); names = lambda g: [i["name"] for i in g["items"]]
+    check("a hundred stations within the radius: all are listed", len(g["items"]) == 100, len(g["items"]))
+    w = u.get("stations", km=25); check("farther out when that is asked for, with the same cheapest", "Už 17 km" in names(w) and not marked(w, "cheapest")["name"].startswith("Už") and "Už 17 km" not in names(u.get("stations", km=2)), names(w)[:3])
+    ok = [u.post("favourite", id=s[0], on=1)["ok"] for s in far]; g = u.get("stations"); check("40 favourites and no more, and they take no place from the others", ok == [True] * 40 + [False] and len(g["items"]) == 140, (ok.count(True), len(g["items"])))
+    u.end()
+
+
+@test
+def dingusi():
+    f, u = start({LT: lithuania(VILNIUS)}, "vilnius", link=True); g = u.stations(lambda g: g["priced"]); by = lambda g, n: ([i for i in g["items"] if i["name"] == n] or [None])[0]
+    u.post("set", key="grade", value="diesel"); g = u.stations(lambda g: g["diesel"] and g["loaded"]); u.post("favourite", id=7, on=1)
+    u.post("set", key="grade", value="95"); g = u.stations(lambda g: not g["diesel"] and g["priced"]); a = by(g, "Tik Dyzelinas")
+    check("a favourite without this fuel is still there, without a price", a and a["fav"] and a["price"] == 0 and a["addr"] and not (a["nearest"] or a["cheapest"] or a["best"]), a)
+    check("and one can still drive to it", u.post("go", lat=a["lat"], lon=a["lon"])["ok"]); u.kill(); u.start(); g = u.stations(lambda g: g["priced"]); check("also after a restart", by(g, "Tik Dyzelinas") and by(g, "Tik Dyzelinas")["fav"], g["items"][:2])
+    m = os.path.join(u.data, "mine.json"); u.kill(); good = open(m, encoding="utf-8").read(); open(m + ".tmp", "w", encoding="utf-8").write(good); open(m, "w").write("{broken"); u.start(); g = u.stations(lambda g: g["priced"]); check("a broken file: the one beside it is read", by(g, "Tik Dyzelinas") is not None, u.log()[-300:])
+    u.post("favourite", id=7, on=0); g = u.stations(lambda g: not by(g, "Tik Dyzelinas")); check("and it can be taken away", by(g, "Tik Dyzelinas") is None); check("a number that is nowhere is refused", not u.post("favourite", id=123457, on=1)["ok"])
+    u.post("set", key="mode", value="charge"); f.answer[OSM] = osm([(9, 54.6881, 25.2801, {"amenity": "charging_station", "name": "Kita"})]); g = u.stations(lambda g: g["loaded"] and g["items"]); check("a source without lasting numbers gives none", all(i["id"] == 0 for i in g["items"]), g["items"]); u.end()
+    f, u = start({WA: wa(WA95, WA98)}, "perth, australia"); g = u.stations(); check("numbers made from names fit, and are accepted", all(0 < i["id"] < 2 ** 31 and u.post("favourite", id=i["id"], on=1)["ok"] for i in g["items"]), g["items"]); u.end()
+
+
+@test
 def lietuva_visa():
     rows = [(2 * i + 1, 54.0 + (i % 40) * 0.05, 21.5 + (i // 40) * 0.2, "Degalinė %d" % i, 1.5 + (i * 37 % 400) / 1000, 2.0, 0) for i in range(1000)]
     f, u = start({LT: lithuania(rows)}, "vilnius"); t = time.time(); g = u.stations(lambda g: g["priced"], 20)

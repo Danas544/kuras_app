@@ -10,6 +10,7 @@
 | most of the project | [Weather for Sensus](https://github.com/aaayd/SensusWeather) by aaayd | PolyForm Noncommercial 1.0.0, as this project |
 | `content/places.tsv` | [GeoNames](https://www.geonames.org/), a selection put into another form by `tools/make-places.py` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `qml/icons/` | Google's [Material Icons](https://github.com/google/material-design-icons) | Apache 2.0, `licenses/material-icons.txt` |
+| `qml/logos/` | drawn by `tools/make-logos.py` after the colours and shapes of the real signs, only to tell the stations apart; no file of a company is in here | the names and signs are trademarks of their owners, who have nothing to do with this app |
 | `third_party/bearssl/` | [BearSSL](https://www.bearssl.org/) by Thomas Pornin | MIT, `licenses/bearssl.txt` |
 | `content/cacert.pem` | Mozilla's list of certificate roots, as [certifi](https://github.com/certifi/python-certifi) has it | [MPL 2.0](https://www.mozilla.org/MPL/2.0/) |
 | `ihu/openihu/` | [OpenIHU](https://github.com/x119/OpenIHU) (X119) | MIT, `licenses/openihu.txt` |

@@ -10,12 +10,12 @@
 #define ANSWER_MAX (3u << 20)
 #define MOVED_M 5000                                  /* so far from where it was asked for, the stations are asked for anew */
 #define STALE_S (14u * 86400u)                        /* a price older than this does not count as the cheapest */
-#define LISTED 60u
+#define LISTED 200u                                 /* within 25 km of Vilnius there are 123; the favourites and the marked ones come on top */
 #define FILE_MARK 0x46554C32u
 
 static struct { const char *key, *allowed; char value[8]; } g_set[] = {
   { "mode", "fuel charge ", "fuel" }, { "grade", "95 98 diesel ", "95" }, { "radius", "5 10 25 ", "10" }, { "sort", "price near ", "price" }, { "unit", "auto km mi ", "auto" }, 
-  { "use", "auto 4 4.5 5 5.5 6 6.5 7 7.5 8 8.5 9 9.5 10 10.5 11 11.5 12 12.5 13 13.5 14 14.5 15 15.5 16 16.5 17 17.5 18 18.5 19 19.5 20 ", "auto" }, { "fill", "10 15 20 25 30 35 40 45 50 55 60 65 70 ", "40" },
+  { "use", "auto 4 4.5 5 5.5 6 6.5 7 7.5 8 8.5 9 9.5 10 10.5 11 11.5 12 12.5 13 13.5 14 14.5 15 15.5 16 16.5 17 17.5 18 18.5 19 19.5 20 ", "auto" }, { "fill", "10 15 20 25 30 35 40 45 50 55 60 65 70 ", "50" },                /* 50: the tank of an XC60 T8 of 2018 and 2019 */
 };
 enum { SET_MODE, SET_GRADE, SET_RADIUS, SET_SORT, SET_UNIT, SET_USE, SET_FILL, SETS };
 
@@ -68,7 +68,7 @@ static void save(void)
   char path[340];
   u32 i;
   sb_init(&b);
-  sb_fmt(&b, "{\"online\":%s,\"asked\":%s,\"car\":%s", g_online ? "true" : "false", g_asked ? "true" : "false", g_car ? "true" : "false");
+  sb_fmt(&b, "{\"tank\":1,\"online\":%s,\"asked\":%s,\"car\":%s", g_online ? "true" : "false", g_asked ? "true" : "false", g_car ? "true" : "false");
   if (!g_car) { sb_fmt(&b, ",\"lat\":%d,\"lon\":%d,\"name\":", g_lat, g_lon); sb_json(&b, g_name); }
   for (i = 0; i < SETS; i++) sb_fmt(&b, ",\"%s\":\"%s\"", g_set[i].key, g_set[i].value);
   sb_str(&b, "}\n");
@@ -110,6 +110,7 @@ static void load(void)
   if ((o = js_parse(t, n, &a)) != 0) {
     g_online = js_bool(o, "online", 0); g_asked = js_bool(o, "asked", 0); g_car = js_bool(o, "car", 1);
     for (i = 0; i < SETS; i++) { const char *v = js_str(o, g_set[i].key, ""); if (allowed(g_set[i].allowed, v)) st_copy(g_set[i].value, sizeof g_set[i].value, v); }
+    if (!js_num(o, "tank", 0) && is(SET_FILL, "40")) st_copy(g_set[SET_FILL].value, sizeof g_set[SET_FILL].value, "50");      /* saved before 0.3.0, when 40 was what nobody had chosen */
     if (!g_car) {
       int lat = (int)js_real(o, "lat", NOWHERE), lon = (int)js_real(o, "lon", NOWHERE);
       if (lat < -90000000 || lat > 90000000 || lon < -180000000 || lon > 180000000) g_car = 1;
@@ -118,6 +119,67 @@ static void load(void)
     js_free(&a);
   } else pl_log("settings.json cannot be read: starting anew");
   pl_free(t);
+}
+
+/* the user's own: favourite stations, by the source and its number for them, and what a chain takes off for them */
+#define FAVOURITES 40u
+#define DISCOUNTS 40u
+#define OFF_MAX 300u                                  /* 30 cents */
+static struct { char source[8]; u32 id; int lat, lon; char name[52], addr[84]; } g_fav[FAVOURITES];      /* with what is shown of one that the list no longer has */
+static struct { char chain[52]; u32 off; } g_off[DISCOUNTS];
+static u32 g_favs, g_offs;
+
+/* the numbers of OpenStreetMap are not kept, and Germany's are only counted: no favourites there */
+static int lasting(void) { return g_got && g_got != &OSM && !st_eq(g_got->id, "de"); }
+static void fav_know(u32 i, const station *s) { g_fav[i].lat = s->lat; g_fav[i].lon = s->lon; st_copy(g_fav[i].name, 52, s->name); st_copy(g_fav[i].addr, 84, s->addr); }
+static int fav_at(u32 id) { u32 i; for (i = 0; id && lasting() && i < g_favs; i++) if (g_fav[i].id == id && st_eq(g_fav[i].source, g_got->id)) return (int)i; return -1; }
+static u32 off_of(const char *chain) { u32 i; if (whole()) for (i = 0; i < g_offs; i++) if (st_eq(g_off[i].chain, chain)) return g_off[i].off; return 0; }      /* cents of a euro: only for the Lithuanian list */
+
+static const char *mine_save(void)
+{
+  st_buf b;
+  char path[340];
+  u32 i;
+  int bad;
+  sb_init(&b);
+  sb_str(&b, "{\"fav\":[");
+  for (i = 0; i < g_favs; i++) {
+    sb_fmt(&b, "%s{\"s\":\"%s\",\"i\":%u,\"y\":%d,\"x\":%d,\"n\":", i ? "," : "", g_fav[i].source, g_fav[i].id, g_fav[i].lat, g_fav[i].lon);
+    sb_json(&b, g_fav[i].name); sb_str(&b, ",\"a\":"); sb_json(&b, g_fav[i].addr); sb_str(&b, "}");
+  }
+  sb_str(&b, "],\"off\":[");
+  for (i = 0; i < g_offs; i++) { sb_str(&b, i ? ",{\"n\":" : "{\"n\":"); sb_json(&b, g_off[i].chain); sb_fmt(&b, ",\"v\":%u}", g_off[i].off); }
+  sb_str(&b, "]}\n");
+  st_fmt(path, sizeof path, "%s\\mine.json", g_data);
+  bad = b.failed || pl_write_all(path, b.p, b.len);
+  if (bad) pl_log("the favourites and discounts could not be saved");
+  sb_free(&b);
+  return bad ? "It could not be saved." : 0;
+}
+
+static void mine_load(void)
+{
+  char path[340], *t;
+  u32 n, k;
+  js_arena a;
+  js_node *o, *r;
+  for (k = 0; k < 2; k++) {                            /* the new one that was being written, when the old one is gone or broken */
+    st_fmt(path, sizeof path, k ? "%s\\mine.json.tmp" : "%s\\mine.json", g_data);
+    n = 0;
+    if (!(t = pl_read_all(path, &n, 65536))) continue;
+    o = js_parse(t, n, &a);
+    if (!o) { pl_log("%s cannot be read", k ? "mine.json.tmp" : "mine.json"); pl_free(t); continue; }
+    for (r = js_get(o, "fav") ? js_get(o, "fav")->child : 0; r && g_favs < FAVOURITES; r = r->next) {
+      if (!js_num(r, "i", 0)) continue;
+      st_copy(g_fav[g_favs].source, 8, js_str(r, "s", "")); g_fav[g_favs].id = js_num(r, "i", 0);
+      g_fav[g_favs].lat = (int)js_real(r, "y", 0); g_fav[g_favs].lon = (int)js_real(r, "x", 0);
+      st_copy(g_fav[g_favs].name, 52, js_str(r, "n", "")); st_copy(g_fav[g_favs].addr, 84, js_str(r, "a", "")); g_favs++;
+    }
+    for (r = js_get(o, "off") ? js_get(o, "off")->child : 0; r && g_offs < DISCOUNTS; r = r->next)
+      if (js_str(r, "n", "")[0] && js_num(r, "v", 0) && js_num(r, "v", 0) <= OFF_MAX) { st_copy(g_off[g_offs].chain, 52, js_str(r, "n", "")); g_off[g_offs++].off = js_num(r, "v", 0); }
+    js_free(&a); pl_free(t);
+    return;
+  }
 }
 
 /* the last list, so that there is something to show at once and in a tunnel. Only this program reads it. */
@@ -422,6 +484,7 @@ void fuel_start(const char *test_server)
   g_server = test_server;
   if (test_server) http_allow_plain(1);
   load();
+  mine_load();
   list_load();
   st_fmt(path, sizeof path, "%s\\keys.txt", g_data);
   read_keys(path, 0);
@@ -500,11 +563,12 @@ const char *fuel_follow_car(void)
 /* for the view, which passes it on to the unit: see unit.cpp */
 const char *fuel_go(int lat, int lon)
 {
-  u32 i, seq;
+  u32 i, k, seq;
   const char *e = "That station is no longer in the list.";
   pl_lock();
   for (i = 0; i < g_count; i++) if (g_list[i].lat == lat && g_list[i].lon == lon) break;
-  if (i < g_count) {
+  for (k = 0; i == g_count && lasting() && k < g_favs; k++) if (g_fav[k].lat == lat && g_fav[k].lon == lon) break;
+  if (i < g_count || (lasting() && k < g_favs)) {
     seq = g_link->nav_seq | 1;
     LINK_STORE(g_link->nav_seq, seq);                  /* odd: being written */
     g_link->nav_lat = (int)(lat * 3.6 + (lat < 0 ? -0.5 : 0.5)); g_link->nav_lon = (int)(lon * 3.6 + (lon < 0 ? -0.5 : 0.5));
@@ -513,6 +577,63 @@ const char *fuel_go(int lat, int lon)
   }
   pl_unlock();
   return e;
+}
+
+const char *fuel_favourite(u32 id, int on)
+{
+  const char *e = 0;
+  int at;
+  u32 i;
+  pl_lock();
+  at = fav_at(id);
+  if (on && at < 0) {
+    for (i = 0; i < g_count && g_list[i].id != id; i++) {}
+    if (!id || !lasting()) e = "That station cannot be remembered.";
+    else if (i == g_count) e = "That station is no longer in the list.";
+    else if (g_favs == FAVOURITES) e = "There are 40 favourites already.";
+    else { st_copy(g_fav[g_favs].source, 8, g_got->id); g_fav[g_favs].id = id; fav_know(g_favs++, &g_list[i]); }
+  }
+  if (!on && at >= 0) g_fav[at] = g_fav[--g_favs];
+  if (!e) { e = mine_save(); changed(); }
+  pl_unlock();
+  return e;
+}
+
+const char *fuel_discount(const char *chain, u32 off)
+{
+  const char *e = 0;
+  u32 i;
+  if (!chain[0] || off > OFF_MAX) return "There is no such discount.";
+  pl_lock();
+  for (i = 0; i < g_offs && !st_eq(g_off[i].chain, chain); i++) {}
+  if (i == DISCOUNTS) e = "There are 40 discounts already.";
+  else if (off) { if (i == g_offs) { st_copy(g_off[i].chain, 52, chain); g_offs++; } g_off[i].off = off; }
+  else if (i < g_offs) g_off[i] = g_off[--g_offs];
+  if (!e) { e = mine_save(); changed(); }
+  pl_unlock();
+  return e;
+}
+
+/* how many stations each has; the ones with a discount are there however small they are */
+void fuel_chains_json(st_buf *b)
+{
+  static struct { const char *name; u32 n; } c[STATIONS_MAX];
+  u32 i, j, n = 0, out = 0;
+  pl_lock();
+  for (i = 0; whole() && i < g_count; i++) {
+    for (j = 0; j < n && !st_eq(c[j].name, g_list[i].name); j++) {}
+    if (j == n) { c[n].name = g_list[i].name; c[n++].n = 0; }
+    c[j].n++;
+    for (; j && c[j].n > c[j - 1].n; j--) { const char *t = c[j].name; u32 k = c[j].n; c[j] = c[j - 1]; c[j - 1].name = t; c[j - 1].n = k; }
+  }
+  sb_str(b, "{\"chains\":[");
+  for (i = 0; i < n; i++) {
+    u32 off = off_of(c[i].name);
+    if (c[i].n < 5 && !off) continue;
+    sb_str(b, out++ ? ",{\"name\":" : "{\"name\":"); sb_json(b, c[i].name); sb_fmt(b, ",\"count\":%u,\"off\":%u}", c[i].n, off);
+  }
+  sb_str(b, "]}");
+  pl_unlock();
 }
 
 const char *fuel_refresh(void) { if (!g_online) return "The app may not go online."; pl_lock(); g_force = 1; g_wait_ms = 0; pl_unlock(); return 0; }
@@ -546,7 +667,7 @@ void fuel_state_json(st_buf *b)
 
 #define ROAD 1.3                                       /* a road is about this much longer than the straight line */
 
-typedef struct { const station *s; int m, east, north; u32 price, grade, when; } ranked;
+typedef struct { const station *s; int m, east, north, fav, lost; u32 price, grade, when, off; } ranked;      /* price: the user's own, the discount "off" taken away */
 
 /* what a fill there costs in all, in thousandths of the currency: the fuel for the tank, and what is burnt going there and back */
 static double uses(void) { return is(SET_USE, "auto") ? g_use ? g_use / 10.0 : 8 : st_atof(g_set[SET_USE].value); }
@@ -559,6 +680,7 @@ static double fill_cost(const ranked *r)
 
 static int before(const ranked *a, const ranked *b, int by_price)
 {
+  if (a->fav != b->fav) return a->fav;                 /* favourites first, wherever they are */
   if (by_price && a->price != b->price) return a->price && (!b->price || a->price < b->price);
   return a->m < b->m;
 }
@@ -567,12 +689,13 @@ static int before(const ranked *a, const ranked *b, int by_price)
  * price within the radius, the nearer one of two that ask the same; not one that is closed or whose price is weeks old.
  * "best" is the one where a fill costs least with the drive counted; "saves" is how much less than at the nearest with a
  * price ("base"), below 0 when it costs more. */
-void fuel_stations_json(st_buf *b)
+void fuel_stations_json(st_buf *b, u32 km)
 {
-  static ranked r[STATIONS_MAX];
+  static ranked r[STATIONS_MAX + FAVOURITES];
+  static station gone[FAVOURITES];                     /* favourites that the list does not have: no price, but there to be seen and taken away */
   const source *lacking = 0;
   int only98 = is(SET_GRADE, "98"), diesel = look() == LOOK_DIESEL, priced, no98, by_price;
-  u32 i, j, n = 0, within, now = pl_unix(), out = 0;
+  u32 i, j, n = 0, within, far, now = pl_unix(), out = 0, others = 0, missing = 0;
   int near = -1, cheap = -1, sure = -1, base = -1, best = -1;
   pl_lock();
   choose(&lacking);
@@ -580,15 +703,27 @@ void fuel_stations_json(st_buf *b)
   no98 = only98 && priced && !g_got->has98;           /* this source does not tell 98: 95 is shown, and said so */
   if (no98 || north_america()) only98 = 0;
   within = radius() * 1000;
+  far = km * 1000 > within ? km * 1000 : within;
   by_price = priced && is(SET_SORT, "price");
-  for (i = 0; fits() && i < g_count; i++) {
-    const station *s = &g_list[i];
+  for (i = 0; fits() && lasting() && i < g_favs; i++) {
+    if (!st_eq(g_fav[i].source, g_got->id)) continue;
+    for (j = 0; j < g_count && g_list[j].id != g_fav[i].id; j++) {}
+    if (j < g_count) { if (!g_fav[i].name[0]) fav_know(i, &g_list[j]); continue; }
+    memset(&gone[missing], 0, sizeof gone[0]);
+    gone[missing].id = g_fav[i].id; gone[missing].lat = g_fav[i].lat; gone[missing].lon = g_fav[i].lon;
+    st_copy(gone[missing].name, 52, g_fav[i].name[0] ? g_fav[i].name : "?"); st_copy(gone[missing].addr, 84, g_fav[i].addr); missing++;
+  }
+  for (i = 0; fits() && i < g_count + missing; i++) {
+    const station *s = i < g_count ? &g_list[i] : &gone[i - g_count];
     ranked k;
-    k.s = s; k.grade = 95; k.when = s->w95;
+    k.s = s; k.lost = i >= g_count; k.grade = 95; k.when = s->w95;
     k.price = s->p95;
     if (only98 || (s->p98 && (!k.price || s->p98 < k.price))) { k.price = s->p98; k.grade = 98; k.when = s->w98; }
     if (diesel) k.grade = k.grade == 98 ? 2 : 1;       /* for the screen: premium diesel, diesel */
-    if (priced && only98 && !k.price) continue;
+    if (priced && only98 && !k.price && i < g_count) continue;
+    k.off = off_of(s->name);
+    if (k.price > k.off) k.price -= k.off; else k.off = 0;
+    k.fav = fav_at(s->id) >= 0;
     k.m = geo_metres(g_lat, g_lon, s->lat, s->lon, &k.east, &k.north);
     for (j = n++; j && before(&k, &r[j - 1], by_price); j--) r[j] = r[j - 1];
     r[j] = k;
@@ -596,7 +731,7 @@ void fuel_stations_json(st_buf *b)
   for (i = 0; i < n; i++) {
     const station *s = r[i].s;
     int known = s->premium == PREMIUM_YES && (!only98 || priced || s->info[0] == '9');
-    if (s->open == CLOSED_NOW) continue;
+    if (s->open == CLOSED_NOW || r[i].lost) continue;
     if (near < 0 || r[i].m < r[near].m) near = (int)i;
     if (!priced && !charge() && known && (sure < 0 || r[i].m < r[sure].m)) sure = (int)i;
     if (!r[i].price || (r[i].when && now > r[i].when && now - r[i].when > STALE_S)) continue;
@@ -612,12 +747,12 @@ void fuel_stations_json(st_buf *b)
   sb_str(b, ",\"items\":[");
   for (i = 0; i < n; i++) {
     const station *s = r[i].s;
-    int marked = (int)i == near || (int)i == cheap || (int)i == sure || (int)i == base || (int)i == best;
-    if (!marked && ((u32)r[i].m > within || out >= LISTED)) continue;
+    int marked = r[i].fav || (int)i == near || (int)i == cheap || (int)i == sure || (int)i == base || (int)i == best;
+    if (!marked && ((u32)r[i].m > far || others++ >= LISTED)) continue;
     sb_str(b, out++ ? ",{\"name\":" : "{\"name\":"); sb_json(b, s->name);
     sb_str(b, ",\"addr\":"); sb_json(b, s->addr);
     sb_str(b, ",\"info\":"); sb_json(b, charge() ? s->info : "");
-    sb_fmt(b, ",\"lat\":%d,\"lon\":%d", s->lat, s->lon);
+    sb_fmt(b, ",\"lat\":%d,\"lon\":%d,\"id\":%u,\"fav\":%s,\"off\":%u", s->lat, s->lon, lasting() ? s->id : 0u, r[i].fav ? "true" : "false", r[i].off);
     sb_fmt(b, ",\"m\":%d,\"east\":%d,\"north\":%d,\"price\":%u,\"grade\":%u,\"when\":%u", r[i].m, r[i].east, r[i].north, r[i].price, r[i].grade, r[i].when);
     sb_fmt(b, ",\"open\":%u,\"premium\":%s", (u32)s->open, s->premium == PREMIUM_YES && (!only98 || priced || s->info[0] == '9') ? "true" : "false");
     if (base >= 0 && r[i].price) { double d = fill_cost(&r[base]) - fill_cost(&r[i]); sb_fmt(b, ",\"saves\":%d", (int)(d + (d < 0 ? -0.5 : 0.5))); }

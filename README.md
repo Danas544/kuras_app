@@ -2,15 +2,17 @@
 
 Pigiausias ir artimiausias kuras Lietuvoje „Volvo Sensus“ ekrane ir „Android Auto“.
 
-| Visas ekranas | Įkrovimo vietos |
-|---|---|
-| <img src="nuotraukos/visas.png" alt="Pigiausia ir artimiausia degalinė Vilniuje" width="360"> | <img src="nuotraukos/ikrovimas.png" alt="Artimiausia įkrovimo vieta" width="360"> |
+| Kainos | Aplink | Įkrovimo vietos |
+|---|---|---|
+| <img src="nuotraukos/visas.png" alt="Pigiausia ir artimiausia degalinė Vilniuje" width="270"> | <img src="nuotraukos/aplink.png" alt="Kainos aplink automobilį" width="270"> | <img src="nuotraukos/ikrovimas.png" alt="Artimiausia įkrovimo vieta" width="270"> |
 
-Nuotraukos iš kompiuterio. Kainos tikros, o įkrovimo vieta antroje nuotraukoje bandomoji.
+Nuotraukos iš kompiuterio. Kainos tikros, o įkrovimo vieta trečioje nuotraukoje bandomoji.
+
+Mėgstamos degalinės lieka sąrašo viršuje. Savo nuolaidą kiekvienam tinklui įrašai pats, ir ji įskaičiuojama į visas kainas.
 
 | Aplankas | Kas tai | Paspaudus degalinę |
 |---|---|---|
-| [`programa/`](programa) | programa pačiam automobiliui (Volvo Sensus, IHU 3.2), diegiama per Homebrew | veda gamyklinė Volvo navigacija |
+| [`programa/`](programa) | programa pačiam automobiliui (Volvo Sensus, IHU 3.2), diegiama per Homebrew | veda gamyklinė Volvo navigacija, arba QR kodas telefone atidaro Waze ar Google Maps |
 | [`telefonas/`](telefonas) | telefono programa, rodoma per Android Auto | veda Waze arba Google Maps |
 | [`kainos/`](kainos) | kasdien iš agentūros failo padaro mažą sąrašą `lt.json`, kurį skaito abi programos | |
 

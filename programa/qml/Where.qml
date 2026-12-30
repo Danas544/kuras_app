@@ -10,6 +10,6 @@ Item {
     T { id: name; kind: "title"; font.pixelSize: 30; x: 54; y: 5; width: Math.min(implicitWidth, parent.most - 92); text: app.st && app.st.name !== "" ? app.st.name : "Kur yra automobilis" }
     Ic { x: 54 + name.width + 2; y: 13; name: "chevron_right"; size: 30 }
     T { id: when; kind: "small"; x: 54; y: 42; color: parent.late ? "#ffd98a" : "#d8ffffff"; width: Math.min(implicitWidth, parent.most - 60)
-        text: !app.ready_ ? "" : app.fuelName + ", atnaujinta " + app.ago(app.got.at) + (app.st.error !== "" ? ", nėra ryšio" : "") }
+        text: !app.ready_ ? "" : (app.lt && app.priced ? app.newest : app.fuelName + ", atnaujinta " + app.ago(app.got.at)) + (app.st.error !== "" ? ", nėra ryšio" : "") }
     MouseArea { id: touch; objectName: "place"; anchors.fill: parent; onClicked: app.page = "search" }
 }

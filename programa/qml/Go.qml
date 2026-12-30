@@ -1,22 +1,40 @@
-// asks before the car's navigation is given a new destination: it may be guiding somewhere already
+// a station from close by: its price with the discount, the way to it by the car's navigation, and a code for the phone's camera
 import QtQuick 2.0
 
 Rectangle {
     id: g
-    property var s: app.chosen
-    color: "#b0000000"
+    property var s: app.fresh(app.chosen)
+    color: "#99060b0f"
     MouseArea { anchors.fill: parent; onClicked: app.chosen = null }
     Rectangle {
-        anchors.centerIn: parent; width: Math.min(parent.width - 60, 640); height: 262; radius: 24; color: "#1d3346"; border.width: 2; border.color: "#4aa3ff"
+        id: sheet
+        width: parent.width; height: Math.min(parent.height, 397); y: parent.height - height; radius: 28; color: "#22313e"
+        NumberAnimation on y { from: g.height; to: g.height - sheet.height; duration: 220; easing.type: Easing.OutCubic }
+        Rectangle { visible: !app.tile; anchors.bottom: parent.bottom; width: parent.width; height: 28; color: parent.color }
         MouseArea { anchors.fill: parent }
-        T { x: 28; y: 22; width: parent.width - 56; kind: "small"; text: "Vesti su automobilio navigacija į" }
-        T { x: 28; y: 56; width: parent.width - 56; kind: "head"; text: g.s ? g.s.name : "" }
-        T { x: 28; y: 92; width: parent.width - 56; kind: "small"; text: g.s ? g.s.addr : "" }
-        T { x: 28; y: 122; width: parent.width - 56; kind: "small"; text: g.s ? app.distance(g.s.m) + " " + app.way(g.s) + (g.s.price ? ", " + app.price(g.s.price) + " " + app.priceUnit() : "") : "" }
-        Row {
-            x: 28; y: 168; spacing: 16
-            Btn { objectName: "go:yes"; kind: "fill"; label: "Vesti"; onClicked: app.navigate(g.s) }
-            Btn { objectName: "go:no"; label: "Atšaukti"; onClicked: app.chosen = null }
+        Item {
+            x: 20; width: 404; height: parent.height
+            Logo { id: logo; y: 18; size: 62; name: g.s ? g.s.name : "" }
+            T { x: 78; y: 18; width: parent.width - 78; kind: "head"; font.pixelSize: 28; text: g.s ? g.s.name : "" }
+            T { x: 78; y: 54; width: parent.width - 78; kind: "small"; text: g.s ? g.s.addr : "" }
+            Price { id: digits; visible: g.s !== null && g.s.price > 0; y: 88; size: 52; value: g.s ? g.s.price : 0; ink: g.s ? app.heat(g.s.price) : app.ink }
+            T { x: digits.visible ? digits.width + 14 : 0; y: digits.visible ? 122 : 100; width: parent.width - x; kind: digits.visible ? "small" : "head"; text: g.s ? app.distance(g.s.m) + " " + app.way(g.s) : "" }
+            T { x: digits.width + 14; y: 94; width: parent.width - x; kind: "small"; visible: digits.visible; text: !g.s ? "" : app.priceUnit() + (g.s.off ? ", be nuolaidos " + app.price(g.s.price + g.s.off) : app.about(g.s) !== "" ? ", " + app.about(g.s) : "") }
+            T { visible: off.visible; y: 162; width: 110; height: 60; verticalAlignment: Text.AlignVCenter; kind: "small"; elide: Text.ElideNone; wrapMode: Text.Wrap; text: "Mano nuolaida" }
+            Off { id: off; visible: app.lt && digits.visible; anchors.right: parent.right; y: 162; chain: g.s ? g.s.name : ""; off: g.s ? g.s.off : 0 }
+            T { visible: !off.visible; y: 162; width: parent.width; height: 60; kind: "small"; wrapMode: Text.Wrap; text: g.s ? app.about(g.s) : "" }
+            Btn { objectName: "go:yes"; y: 236; width: parent.width; kind: "fill"; label: "Automobilio navigacija"; onClicked: app.navigate(g.s) }
+            Row {
+                y: 316; spacing: 12
+                Btn { objectName: "star"; visible: g.s !== null && g.s.id > 0; width: 218; height: 62; icon: g.s && g.s.fav ? "star_on" : "star_outline"; iconSize: 28; label: g.s && g.s.fav ? "Mėgstama" : "Įsiminti"; onClicked: app.favourite(g.s) }
+                Btn { objectName: "go:no"; width: g.s && g.s.id > 0 ? 174 : 404; height: 62; label: "Uždaryti"; onClicked: app.chosen = null }
+            }
+        }
+        Column {
+            anchors.right: parent.right; anchors.rightMargin: 18; y: 14; width: 288; spacing: 8
+            Bar { width: parent.width; high: 44; names: ["Waze", "Google"]; chosen: app.byWaze ? 0 : 1; onPicked: app.byWaze = which === 0 }
+            Qr { objectName: "qr"; width: parent.width; text: g.s ? app.phoneLink(g.s) : "" }
+            T { width: parent.width; horizontalAlignment: Text.AlignHCenter; kind: "small"; font.pixelSize: 18; text: "Stovint nuskenuok telefonu" }
         }
     }
 }

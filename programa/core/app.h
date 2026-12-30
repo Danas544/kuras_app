@@ -50,11 +50,14 @@ int fuel_get(const char *url_host, const char *path, const char *header, st_buf 
 void fuel_start(const char *test_server);
 void fuel_shown(void);                                /* the screen has just asked: somebody is looking */
 void fuel_state_json(st_buf *b);
-void fuel_stations_json(st_buf *b);
+void fuel_stations_json(st_buf *b, u32 km);         /* km: list them so far out, when that is more than the radius */
 /* 0: done, else why not */
 const char *fuel_set(const char *key, const char *value);
 const char *fuel_online(int on);
 const char *fuel_place(const char *name, int lat, int lon);      /* thousandths of a degree, as the table has them */
+const char *fuel_favourite(u32 id, int on);           /* a station of the list there is, by its number */
+const char *fuel_discount(const char *chain, u32 off);      /* thousandths of a euro for a litre; 0: none */
+void fuel_chains_json(st_buf *b);
 const char *fuel_go(int lat, int lon);                /* one of the stations, millionths of a degree: to the car's navigation */
 const char *fuel_follow_car(void);
 const char *fuel_refresh(void);

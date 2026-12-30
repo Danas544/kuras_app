@@ -21,7 +21,7 @@ Item {
     Rectangle {
         x: plane.safeX; y: plane.safeY
         width: core.width; height: core.height + plane.banner
-        gradient: Gradient { GradientStop { position: 0; color: "#16232e" } GradientStop { position: 1; color: "#0d151c" } }
+        color: "#18222b"
         Text { visible: plane.banner > 0; x: 28; y: plane.banner - height - 14; text: "Kuras LT"; color: "#ffffff"; font.pixelSize: 34; font.bold: true }
     }
     App {

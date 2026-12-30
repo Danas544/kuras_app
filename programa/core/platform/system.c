@@ -45,7 +45,7 @@ int pl_single_instance(void)
 {
   wchar_t name[MAX_PATH + 32] = L"KurasLTService";
   HANDLE h;
-  u32 n = 17, i;
+  u32 n = 14, i;                                      /* after the name */
   for (i = 0; g_root[i]; i++) name[n++] = g_root[i] == L'\\' ? L'/' : g_root[i];   /* on a PC: one for each stand-in unit */
   name[n] = 0;
   h = CreateMutexW(0, FALSE, name);

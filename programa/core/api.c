@@ -3,9 +3,11 @@
  *   GET  /api/state                 settings, where it looks, what is going on; the screen asks every second or two while it is seen
  *   GET  /api/stations              the stations, with the nearest and the cheapest marked; new when "stamp" of the state is
  *   GET  /api/search?q=             places from the table; nothing goes online
+ *   GET  /api/chains              the chains of the Lithuanian list, the biggest first, and the discount at each
  *   GET  /api/log                   the end of the service's log
  *   POST /api/online?on=0|1  /api/refresh  /api/set?key=&value=
  *   POST /api/key?name=&value=  /api/keypage?name=   a key for prices; the page that asks for one is open
+ *   POST /api/favourite?id=&on=0|1  /api/discount?chain=&off=   thousandths of a euro for a litre, 0 takes it away
  *   POST /api/go?lat=&lon=           a station of the list, as it is there: a destination for the car's navigation
  *   POST /api/place?name=&lat=&lon=  /api/car         (positions in thousandths of a degree) */
 #include "app.h"
@@ -68,8 +70,9 @@ static int get(const char *path, const char *q, st_buf *b)
 {
   char text[80];
   if (st_eq(path, "/api/state")) { fuel_shown(); fuel_state_json(b); }
-  else if (st_eq(path, "/api/stations")) fuel_stations_json(b);
+  else if (st_eq(path, "/api/stations")) { int km = number(q, "km", 0); fuel_stations_json(b, km > 0 && km <= 100 ? (u32)km : 0); }
   else if (st_eq(path, "/api/search")) { query(q, "q", text, sizeof text); sb_str(b, "{\"results\":"); places_search(text, b, 8); sb_str(b, "}"); }
+  else if (st_eq(path, "/api/chains")) fuel_chains_json(b);
   else if (st_eq(path, "/api/log")) log_json(b);
   else return 0;
   return 1;
@@ -86,6 +89,8 @@ static const char *post(const char *path, const char *q, int *known)
   if (st_eq(path, "/api/refresh")) return fuel_refresh();
   if (st_eq(path, "/api/set")) { query(q, "key", a, sizeof a); query(q, "value", b, sizeof b); return fuel_set(a, b); }
   if (st_eq(path, "/api/place")) { query(q, "name", a, 72); return fuel_place(a, number(q, "lat", NOWHERE), number(q, "lon", NOWHERE)); }
+  if (st_eq(path, "/api/favourite")) return fuel_favourite((u32)number(q, "id", 0), number(q, "on", 0) == 1);
+  if (st_eq(path, "/api/discount")) { query(q, "chain", a, 52); return fuel_discount(a, (u32)number(q, "off", 9999)); }
   if (st_eq(path, "/api/go")) return fuel_go(number(q, "lat", NOWHERE), number(q, "lon", NOWHERE));
   if (st_eq(path, "/api/key")) { query(q, "name", a, sizeof a); query(q, "value", b, sizeof b); return fuel_key(a, b); }
   if (st_eq(path, "/api/keypage")) { query(q, "name", a, sizeof a); return fuel_key_page(a); }

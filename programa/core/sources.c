@@ -267,7 +267,7 @@ static int west_australia(const source *s, int diesel, stations *out, char *err,
       st_cat(t.addr, sizeof t.addr, ", "); st_cat(t.addr, sizeof t.addr, v);
       for (t.id = 2166136261u, c = t.name; *c; c++) t.id = (t.id ^ (u8)*c) * 16777619u;      /* the two feeds have only the name in common */
       for (c = t.addr; *c; c++) t.id = (t.id ^ (u8)*c) * 16777619u;
-      t.id |= 1; t.premium = PREMIUM_YES;
+      t.id = (t.id & 0x7fffffffu) | 1; t.premium = PREMIUM_YES;
       if (!price) continue;
       if ((at = put(out, &t)) != 0) { if (k) at->p98 = price; else at->p95 = price; }
     }

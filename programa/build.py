@@ -150,7 +150,7 @@ def repo(folder):
     """adds the package to the folder of our own Homebrew repository and checks it"""
     tool = os.path.join(folder, "repo-tool.py")
     subprocess.check_call([sys.executable, tool, "add", folder, package(), "--version", version()[0], "--author", "Danas544", "--ihu", "3.2",
-                           "--summary", "Pigiausias ir artimiausias kuras Lietuvoje (95, dyzelinas), T8 įkrovimo vietos."])
+                           "--summary", "Pigiausias ir artimiausias kuras Lietuvoje, mėgstamos degalinės, savo nuolaidos, įkrovimo vietos."])
     subprocess.check_call([sys.executable, tool, "check", folder])
 
 

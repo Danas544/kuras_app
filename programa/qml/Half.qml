@@ -2,10 +2,9 @@
 import QtQuick 2.0
 
 Item {
-    Where { x: 10; y: 2; most: parent.width - 100 }
-    Btn { objectName: "full"; anchors.right: parent.right; anchors.rightMargin: 12; y: 2; kind: "icon"; icon: "fullscreen"; iconSize: 44; onClicked: app.fullScreenAsked() }
-    Picks { x: 16; y: 84; width: parent.width - 32; height: 220 }
-    Verdict { id: worth; objectName: "verdict"; x: 16; y: 312; width: parent.width - 32; height: 74 }
-    T { visible: !worth.visible; x: 24; y: 334; width: parent.width - 48; kind: "small"; color: app.noPrices() !== "" ? "#ffd98a" : "#d8ffffff"; text: app.noPrices() !== "" ? app.noPrices() : "Atstumai tiesia linija. Pigiausia iki " + app.reach() + "."
+    Where { x: 10; y: 0; most: parent.width - 100 }
+    Btn { objectName: "full"; anchors.right: parent.right; anchors.rightMargin: 12; y: 0; kind: "icon"; icon: "fullscreen"; iconSize: 44; onClicked: app.fullScreenAsked() }
+    Picks { id: picks; x: 16; y: 72; width: parent.width - 32; tall: 140; brief: app.noPrices() !== "" }
+    T { visible: text !== ""; x: 24; y: picks.y + picks.height + 10; width: parent.width - 48; kind: "small"; color: app.warm; text: app.noPrices()
         MouseArea { objectName: "key:open"; enabled: app.keyWanted(); anchors.fill: parent; anchors.margins: -12; onClicked: app.askKey(app.st.key_here, "") } }
 }

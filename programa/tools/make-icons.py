@@ -32,6 +32,29 @@ def app_icon(canvas, size):
     return out
 
 
+def drawn(what, n=64):
+    """the icons that the set of the others does not have, white, in a grid of 24"""
+    import math
+    im = Image.new("RGBA", (n * 8, n * 8)); d, u = ImageDraw.Draw(im), n * 8 / 24
+    w, W, none = int(2 * u), (255, 255, 255, 255), (0, 0, 0, 0)
+    at = lambda *p: [(x * u, y * u) for x, y in p]
+    ring = lambda r, f=None: d.ellipse(at((12 - r, 12 - r), (12 + r, 12 + r)), outline=W, width=w, fill=f)
+    star = lambda r: at(*[(12 + (r if k % 2 == 0 else r * .43) * math.sin(k * math.pi / 5), 12.8 - (r if k % 2 == 0 else r * .43) * math.cos(k * math.pi / 5)) for k in range(10)])
+    if what == "star": d.polygon(star(10.4), fill=W)
+    if what == "star_outline": d.polygon(star(10.4), fill=W); d.polygon(star(6.6), fill=none)
+    if what == "list":
+        for y in (6, 12, 18): d.rounded_rectangle(at((8, y - 1.1), (21, y + 1.1)), u, fill=W); d.ellipse(at((3, y - 1.5), (6, y + 1.5)), fill=W)
+    if what == "around": ring(9.6); ring(4.6); d.ellipse(at((10.4, 10.4), (13.6, 13.6)), fill=W); d.ellipse(at((16, 3), (21, 8)), fill=W)
+    if what == "percent":
+        d.line(at((6, 18.5), (18, 5.5)), fill=W, width=w)
+        for x, y in ((7.2, 7.4), (16.8, 16.6)): d.ellipse(at((x - 3.4, y - 3.4), (x + 3.4, y + 3.4)), outline=W, width=w)
+    if what == "navigation": d.polygon(at((12, 2.5), (19.5, 20.8), (12, 17.2), (4.5, 20.8)), fill=W)
+    if what == "star_on": d.polygon(star(10.4), fill=(243, 194, 91, 255))
+    return im.resize((n, n), Image.LANCZOS)
+
+
+for name in ("star", "star_on", "star_outline", "list", "around", "percent", "navigation"):
+    drawn(name).save(os.path.join(HERE, "qml", "icons", name + ".png"), optimize=True)
 pump(160).save(os.path.join(HERE, "qml", "icons", "pump.png"), optimize=True)
 for name, (canvas, size) in SIZES.items():
     app_icon(canvas, size).save(os.path.join(HERE, "assets", name + ".png"), optimize=True)

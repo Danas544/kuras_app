@@ -20,7 +20,7 @@ Item {
     width: parent ? parent.width : 0; height: 76
     T { x: 4; y: c.note === "" ? 23 : 8; width: parent.width - 440; text: c.title }
     T { x: 4; y: 42; width: parent.width - 440; kind: "small"; text: c.note }
-    Btn { objectName: c.key + ":-"; x: parent.width - 424; anchors.verticalCenter: parent.verticalCenter; label: "-"; on: c.auto_ || c.at > 0; onClicked: c.step(-1) }
+    Btn { objectName: c.key + ":-"; x: parent.width - 424; anchors.verticalCenter: parent.verticalCenter; label: "\u2212"; on: c.auto_ || c.at > 0; onClicked: c.step(-1) }
     T { x: parent.width - 300; width: 176; horizontalAlignment: Text.AlignHCenter; anchors.verticalCenter: parent.verticalCenter; text: (c.auto_ ? c.own : c.value) + " " + c.unit }
     Btn { objectName: c.key + ":+"; x: parent.width - 120; anchors.verticalCenter: parent.verticalCenter; label: "+"; on: c.auto_ || c.at < c.values.length - 1; onClicked: c.step(1) }
 }
