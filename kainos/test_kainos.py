@@ -40,6 +40,21 @@ class Adresai(unittest.TestCase):
         self.assertIsNone(k.locate(("UAB X", "Kauno r. sav.", "Garliava, Parko g. 1, 53200"), lambda f: [adresas("Parko g.", "1", "Akademija", "53341", 54.9, 23.8)]))
 
 
+class Nuoroda(unittest.TestCase):
+    KELIAS = "uploads/2026-EDAC/dk-degalinese-2026/"
+
+    def perziura(self, failas):
+        return '<a href="https://view.officeapps.live.com/op/view.aspx?src=https%3A%2F%2Fwww.ena.lt%2F' + (self.KELIAS + failas).replace("/", "%2F") + '&amp;wdOrigin=BROWSELINK">'
+
+    def test_datos_uzrasymai(self):
+        for failas in ("DK-20261230.xlsx", "DK-2026-12-30.xlsx", "DK_2026.12.30.xlsx", "DK-20261230-1.xlsx"):
+            puslapis = '<a href="' + self.KELIAS + 'DK-20261229.xlsx">' + self.perziura(failas)
+            self.assertEqual(k.newest_link(puslapis), "https://www.ena.lt/" + self.KELIAS + failas, failas)
+
+    def test_be_nuorodos(self):
+        with self.assertRaises(k.Problem): k.newest_link('<title>Kitas</title><a href="uploads/kita/ataskaita-20261230.xlsx">')
+
+
 class Sarasas(unittest.TestCase):
     def eiles(self, *e):
         return [("UAB Pigu", "Vilniaus m. sav.", "Vilnius, Parko g. 1, 06118", kuras, kaina, nr(DIENA) - senumas) for kuras, kaina, senumas in e]

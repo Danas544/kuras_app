@@ -56,8 +56,10 @@ def newest_link(page):
     """naujausio DK-YYYYMMDD.xlsx adresas puslapyje; nuoroda gali būti įdėta į „Office“ peržiūros adresą"""
     found = {}
     for text in (page, urllib.parse.unquote(html.unescape(page))):
-        for m in re.finditer(r"(?:https://www\.ena\.lt/)?(uploads/[\w./-]*?DK-(20\d{6})\.xlsx)", text):
-            found[m.group(2)] = "https://www.ena.lt/" + m.group(1)
+        for m in re.finditer(r"uploads/[^\"'<>&?]*?/(DK[^\"'<>&?/]*)\.xlsx", text, re.I):
+            day = re.search(r"(20\d\d)\D?(\d\d)\D?(\d\d)", m.group(1))      # agentūra rašo ir DK-20261229, ir DK-2026-12-30
+            if day:
+                found["".join(day.groups())] = "https://www.ena.lt/" + urllib.parse.quote(urllib.parse.unquote(m.group(0)))
     if not found:
         title = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
         raise Problem("LEA puslapyje nerasta kainų failo nuorodos (gauta %d ženklų, pavadinimas: %s)" % (len(page), clean(title.group(1)) if title else page[:200]))
