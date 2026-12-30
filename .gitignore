@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+# agentūros failas: atsisiunčiamas iš naujo
+kainos/*.xlsx
+kainos/*.tmp
+programa/build/
+telefonas/.gradle/
+telefonas/.kotlin/
+telefonas/build/
+telefonas/app/build/
+telefonas/local.properties
