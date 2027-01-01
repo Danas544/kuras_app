@@ -45,6 +45,7 @@ Item {
     property var best: null                       // where a fill costs least, the drive counted
     property var base_: null                      // what that is compared with: the nearest that has a price
     property var chosen: null                     // the station to navigate to, while that is asked
+    property var filling: null                    // the station where it was just filled up, while that is written down
     property bool byWaze: true                    // which app of the phone the code on the screen is for
     property int going: 0                         // how often to look yet whether the car's navigation took it
     property int stamp: 0
@@ -57,7 +58,7 @@ Item {
     property int tries: 0
     property string toast: ""
 
-    property string version_: "0.4.0"             // as in app.conf; the service may still be the one of before an update
+    property string version_: "0.5.0"             // as in app.conf; the service may still be the one of before an update
     property bool old_: st !== null && st.version !== version_
 
     property bool lt: st !== null && st.cc === "LT"      // our own list: one price a day, no 98
@@ -213,7 +214,7 @@ Item {
         return words(st.error)
     }
     function words(e) {
-        var all = [["40 favourites", "Jau yra 40 mėgstamų degalinių. Pirma kurią nors išimk."], ["40 discounts", "Jau yra 40 nuolaidų. Pirma kurią nors nuimk."], ["could not be saved", "Išsaugoti nepavyko."], ["no longer in the list", "Šios degalinės sąraše nebėra."],
+        var all = [["40 favourites", "Jau yra 40 mėgstamų degalinių. Pirma kurią nors išimk."], ["40 discounts", "Jau yra 40 nuolaidų. Pirma kurią nors nuimk."], ["could not be saved", "Išsaugoti nepavyko."], ["not a fill", "Patikrink litrus ir sumą."], ["does not fit", "Rida labai skiriasi nuo praeitos. Jei teisinga, spausk „Įrašyti“ dar kartą."], ["date is wrong", "Automobilio data neteisinga, todėl neįrašyta."], ["no longer in the list", "Šios degalinės sąraše nebėra."],
             ["cannot be remembered", "Šios vietos įsiminti negalima."], ["may not go online", "Internetas programai išjungtas nustatymuose."], ["only letters, digits", "Rakte gali būti tik raidės, skaičiai ir brūkšneliai."], ["key is not complete", "Raktas nepilnas."], ["list is empty", "Kainų sąrašas tuščias."], ["not complete", "Atsakymas gautas ne visas."]]
         for (var i = 0; i < all.length; i++) if (e.indexOf(all[i][0]) >= 0) return all[i][1]
         return e
@@ -229,7 +230,8 @@ Item {
     Loader { anchors.fill: parent; visible: app.page === ""; source: !app.st ? "" : !app.ready_ ? "Welcome.qml" : app.tile ? "Half.qml" : "Full.qml" }
     Loader { anchors.fill: parent; source: app.page === "search" ? "Search.qml" : app.page === "settings" ? "Settings.qml" : app.page === "key" ? "Key.qml" : "" }
 
-    Loader { anchors.fill: parent; source: app.chosen && app.page === "" ? "Go.qml" : "" }
+    Loader { anchors.fill: parent; source: app.chosen && !app.filling && app.page === "" ? "Go.qml" : "" }
+    Loader { anchors.fill: parent; source: app.filling && app.page === "" ? "Fill.qml" : "" }
 
     T {
         visible: !app.st; anchors.centerIn: parent; width: parent.width - 80; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap

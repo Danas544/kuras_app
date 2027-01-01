@@ -45,12 +45,12 @@ check("kodas atidaro Waze su degalinės vieta", c.property("text") == "https://w
 s.tap("bar:Google"); check("arba Google Maps", c.property("text") == "https://www.google.com/maps/dir/?api=1&destination=" + to and c.property("text").startswith("https://www.google.com/"), c.property("text")); look("lt-vesti-google")
 s.place(True); s.wait(0.3); box = s.find("go:no"); check("telpa ir į pusę ekrano", box.mapToScene(QPointF(0, box.height())).y() < 84 + 576 and c.property("unit") >= 6, c.property("unit")); look("lt-vesti-puse");
 check("kodas toks pat, kokį duoda biblioteka qrcode (L, kaukė 2)", drawn(c, "https://waze.com/ul?ll=54.68720,25.27970&navigate=yes") == KNOWN, "pasikeitė qml/Qr.qml")
-s.tap("star"); check("mėgstama ir iš degalinės lango", s.until(lambda: s.says("Mėgstama") and first()["fav"])); s.tap("off+:" + got["name"]); check("nuolaida ir iš degalinės lango", s.until(lambda: s.says("be nuolaidos")), s.texts()); s.tap("go:no"); s.place(False)
+s.tap("star"); check("mėgstama ir iš degalinės lango", s.until(lambda: s.find("star").property("icon") == "star_on" and first()["fav"])); s.tap("off+:" + got["name"]); check("nuolaida ir iš degalinės lango", s.until(lambda: s.says("be nuolaidos")), s.texts()); s.tap("go:no"); s.place(False)
 kaunas = [x for x in data["s"] if x["a"].endswith("Kaunas") and x.get("b") and x["n"] == "Viada"]; kaunas = kaunas[0] if kaunas else None
 if kaunas:
     u.post("discount", chain=got["name"], off=0); u.post("favourite", id=int(got["id"]), on=0); u.post("favourite", id=kaunas["i"], on=1); s.tap("tab:Favourites"); s.until(lambda: s.says(kaunas["a"])); s.wait(0.4); s.tap("row:0")
-    s.tap("star"); check("toli esančią nuėmus, jos langas tai rodo", s.until(lambda: s.says("Įsiminti") and not first()["fav"]), s.texts()); s.tap("off+:Viada"); check("ir nuolaida jame matoma", s.until(lambda: s.says("be nuolaidos")), s.texts())
-    s.tap("star"); check("ir vėl įsimenama", s.until(lambda: s.says("Mėgstama") and first()["fav"]), s.texts()); s.core.setProperty("toast", "Bandymas"); s.wait(0.2); t = [i for i in s.items() if i.property("text") == "Bandymas"][0]; check("pranešimas neuždengia mygtukų", t.mapToScene(QPointF(0, 0)).y() < s.find("go:yes").mapToScene(QPointF(0, 0)).y() - 60)
+    s.tap("star"); check("toli esančią nuėmus, jos langas tai rodo", s.until(lambda: s.find("star").property("icon") == "star_outline" and not first()["fav"]), s.texts()); s.tap("off+:Viada"); check("ir nuolaida jame matoma", s.until(lambda: s.says("be nuolaidos")), s.texts())
+    s.tap("star"); check("ir vėl įsimenama", s.until(lambda: s.find("star").property("icon") == "star_on" and first()["fav"]), s.texts()); s.core.setProperty("toast", "Bandymas"); s.wait(0.2); t = [i for i in s.items() if i.property("text") == "Bandymas"][0]; check("pranešimas neuždengia mygtukų", t.mapToScene(QPointF(0, 0)).y() < s.find("go:yes").mapToScene(QPointF(0, 0)).y() - 60)
     s.core.setProperty("toast", ""); s.tap("go:no")
 check("QML be įspėjimų", not s.warnings, s.warnings[:6])
 u.end()

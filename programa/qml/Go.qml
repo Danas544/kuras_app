@@ -26,8 +26,9 @@ Rectangle {
             Btn { objectName: "go:yes"; y: 236; width: parent.width; kind: "fill"; label: "Automobilio navigacija"; onClicked: app.navigate(g.s) }
             Row {
                 y: 316; spacing: 12
-                Btn { objectName: "star"; visible: g.s !== null && g.s.id > 0; width: 218; height: 62; icon: g.s && g.s.fav ? "star_on" : "star_outline"; iconSize: 28; label: g.s && g.s.fav ? "Mėgstama" : "Įsiminti"; onClicked: app.favourite(g.s) }
-                Btn { objectName: "go:no"; width: g.s && g.s.id > 0 ? 174 : 404; height: 62; label: "Uždaryti"; onClicked: app.chosen = null }
+                Btn { objectName: "star"; visible: g.s !== null && g.s.id > 0; kind: "icon"; color: g.s && g.s.fav ? "#4a4a2e" : "#364d60"; height: 62; icon: g.s && g.s.fav ? "star_on" : "star_outline"; iconSize: 30; onClicked: app.favourite(g.s) }
+                Btn { id: fill; objectName: "go:fill"; visible: !app.charging && app.got !== null && app.got.currency === "EUR"; width: 180; height: 62; label: "Įpyliau čia"; onClicked: app.filling = g.s }
+                Btn { objectName: "go:no"; width: 404 - (g.s && g.s.id > 0 ? 84 : 0) - (fill.visible ? 192 : 0); height: 62; label: "Uždaryti"; onClicked: app.chosen = null }
             }
         }
         Column {

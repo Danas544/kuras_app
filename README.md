@@ -10,6 +10,8 @@ Nuotraukos iš kompiuterio. Kainos tikros, o įkrovimo vieta trečioje nuotrauko
 
 Mėgstamos degalinės lieka sąrašo viršuje. Savo nuolaidą kiekvienam tinklui įrašai pats, ir ji įskaičiuojama į visas kainas.
 
+Pripylus: palietus degalinę, **Įpyliau čia** įrašo litrus, sumą ir ridą. Įrašą pasiima [Knygelė](https://github.com/Danas544/knygele_app), jei ji įdiegta.
+
 | Aplankas | Kas tai | Paspaudus degalinę |
 |---|---|---|
 | [`programa/`](programa) | programa pačiam automobiliui (Volvo Sensus, IHU 3.2), diegiama per Homebrew | veda gamyklinė Volvo navigacija, arba QR kodas telefone atidaro Waze ar Google Maps |

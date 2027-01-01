@@ -91,6 +91,7 @@ static const char *post(const char *path, const char *q, int *known)
   if (st_eq(path, "/api/place")) { query(q, "name", a, 72); return fuel_place(a, number(q, "lat", NOWHERE), number(q, "lon", NOWHERE)); }
   if (st_eq(path, "/api/favourite")) return fuel_favourite((u32)number(q, "id", 0), number(q, "on", 0) == 1);
   if (st_eq(path, "/api/discount")) { query(q, "chain", a, 52); return fuel_discount(a, (u32)number(q, "off", 9999)); }
+  if (st_eq(path, "/api/fill")) { query(q, "name", a, 52); return fills_add((u32)number(q, "day", 0), (u32)number(q, "ml", 0), (u32)number(q, "ct", 0), (u32)number(q, "saved", 0), (u32)number(q, "km", 0), number(q, "full", 0) == 1, a, number(q, "sure", 0) == 1); }
   if (st_eq(path, "/api/go")) return fuel_go(number(q, "lat", NOWHERE), number(q, "lon", NOWHERE));
   if (st_eq(path, "/api/key")) { query(q, "name", a, sizeof a); query(q, "value", b, sizeof b); return fuel_key(a, b); }
   if (st_eq(path, "/api/keypage")) { query(q, "name", a, sizeof a); return fuel_key_page(a); }

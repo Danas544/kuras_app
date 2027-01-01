@@ -48,6 +48,7 @@ static int start(const char *root, const char *app_dir, u16 port, const char *se
 #else
   permit_enable(g_permit);
 #endif
+  fills_start();
   fuel_start(server);
   api_serve(port);
   return 1;

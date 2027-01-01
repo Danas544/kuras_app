@@ -644,7 +644,7 @@ void fuel_state_json(st_buf *b)
 {
   u32 i;
   pl_lock();
-  sb_fmt(b, "{\"version\":\"%s\",\"now\":%u,\"online\":%s,\"asked\":%s,\"busy\":%s,\"error\":", ST_VERSION, pl_unix(), g_online ? "true" : "false", g_asked ? "true" : "false", g_busy ? "true" : "false");
+  sb_fmt(b, "{\"version\":\"%s\",\"now\":%u,\"online\":%s,\"asked\":%s,\"book\":%s,\"busy\":%s,\"error\":", ST_VERSION, pl_unix(), g_online ? "true" : "false", g_asked ? "true" : "false", fills_book() ? "true" : "false", g_busy ? "true" : "false");
   sb_json(b, g_error);
   sb_fmt(b, ",\"tries\":%u,\"stamp\":%u,\"settings\":{", g_tries, g_stamp);
   for (i = 0; i < SETS; i++) sb_fmt(b, "%s\"%s\":\"%s\"", i ? "," : "", g_set[i].key, g_set[i].value);
@@ -689,6 +689,22 @@ static int before(const ranked *a, const ranked *b, int by_price)
  * price within the radius, the nearer one of two that ask the same; not one that is closed or whose price is weeks old.
  * "best" is the one where a fill costs least with the drive counted; "saves" is how much less than at the nearest with a
  * price ("base"), below 0 when it costs more. */
+/* share.json: the cheapest station in a few numbers, for Skydelis (0x00000072), which shows it behind the wheel and only reads it */
+static void share(const ranked *c)
+{
+  static char was[420];
+  char p[340];
+  st_buf b;
+  sb_init(&b);
+  sb_fmt(&b, "{\"v\":1,\"price\":%u,\"m\":%d,\"east\":%d,\"north\":%d,\"diesel\":%d,\"at\":%u,\"name\":", c ? c->price : 0, c ? c->m : 0, c ? c->east : 0, c ? c->north : 0, look() == LOOK_DIESEL, g_at);
+  sb_json(&b, c ? c->s->name : ""); sb_str(&b, "}\n");
+  if (!b.failed && b.len < sizeof was && !st_eq(b.p, was)) {
+    st_fmt(p, sizeof p, "%s\\share.json", g_data);
+    if (!pl_write_all(p, b.p, b.len)) st_copy(was, sizeof was, b.p);
+  }
+  sb_free(&b);
+}
+
 void fuel_stations_json(st_buf *b, u32 km)
 {
   static ranked r[STATIONS_MAX + FAVOURITES];
@@ -740,6 +756,7 @@ void fuel_stations_json(st_buf *b, u32 km)
     if (best < 0 || fill_cost(&r[i]) < fill_cost(&r[best])) best = (int)i;
     if (cheap < 0 || r[i].price < r[cheap].price || (r[i].price == r[cheap].price && r[i].m < r[cheap].m)) cheap = (int)i;
   }
+  if (!km && g_got && st_eq(g_got->currency, "EUR")) share(cheap >= 0 ? &r[cheap] : 0);
   sb_fmt(b, "{\"stamp\":%u,\"at\":%u,\"loaded\":%s,\"priced\":%s,\"no98\":%s,\"diesel\":%s,\"aki\":%s,\"currency\":\"%s\",\"credit\":", g_stamp, g_at, fits() ? "true" : "false", priced ? "true" : "false", no98 ? "true" : "false", diesel ? "true" : "false", north_america() ? "true" : "false", g_got ? g_got->currency : "");
   sb_json(b, g_got ? g_got->credit : "");
   sb_str(b, ",\"lacking\":"); sb_json(b, lacking ? lacking->name : "");

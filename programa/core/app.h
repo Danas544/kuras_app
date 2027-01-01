@@ -4,6 +4,7 @@
 #include "link.h"
 
 #define APP_ID "0x000000C7"
+#define BOOK_ID "0x000000C8"                          /* the car's book, "Knygelė" */
 #define API_PORT 47199
 
 extern char g_app[300], g_data[300];                  /* the app's folder and the one for its data, without a \ at the end */
@@ -66,3 +67,8 @@ const char *fuel_key_page(const char *name);          /* the screen asks for thi
 
 int api_serve(u16 port);
 int api_take_over(u16 port);                          /* 1: the service of another version ran, and ends */
+
+/* ---- fills.c: what was filled up, for the book to take ---- */
+void fills_start(void);
+int fills_book(void);                                 /* the book is installed */
+const char *fills_add(u32 day, u32 ml, u32 cents, u32 saved, u32 km, int full, const char *name, int sure);      /* km 0: not said */
