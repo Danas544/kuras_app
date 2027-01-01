@@ -66,6 +66,7 @@ WABRAND = [("Near Dear", -31.9525, 115.8620, 229.9), ("Only Brand", -31.9600, 11
 
 
 LT = "raw.githubusercontent.com"
+LEA = "api-degalukainos.ena.lt"
 
 
 def lithuania(rows):
@@ -78,6 +79,14 @@ def lithuania(rows):
         if d: r["d"] = d; r["td"] = day(age)
         s.append(r)
     return {"format": 1, "date": day(0), "source": "LEA", "s": s}
+
+
+def lea(rows, fill=300):
+    """rows: (company, municipality, address, lat, lon, petrol, diesel, days since it was set), as the agency gives them; fill: so many more far away"""
+    when = lambda n: time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(time.time() - n * 86400))
+    rows = list(rows) + [("UAB Tolima", "Skuodo r. sav.", "Skuodas, Tolimoji g. %d, 98001" % i, 56.2, 21.5 + i / 10000, 1.9, 2.3, 0) for i in range(fill)]
+    return {"data": [{"company": {"name": c}, "gas_station_name": "X", "municipality": m, "address": a, "latitude": y, "longitude": x, "fuel_types": ["benzinas_95", "dyzelinas", "snd"],
+                      "prices": {"benzinas_95": {"price": b, "submitted_at": when(age)}, "dyzelinas": {"price": d, "submitted_at": when(age)}, "snd": None}} for c, m, a, y, x, b, d, age in rows]}
 
 
 VILNIUS = [(1, 54.6880, 25.2800, "Artima Brangi", 1.799, 2.199, 0), (3, 54.7100, 25.3000, "Pigi Toliau", 1.599, 2.099, 1), (5, 54.6900, 25.2700, "Sena Kaina", 1.399, 1.899, 20),

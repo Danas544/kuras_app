@@ -57,7 +57,7 @@ Item {
     property int tries: 0
     property string toast: ""
 
-    property string version_: "0.3.0"             // as in app.conf; the service may still be the one of before an update
+    property string version_: "0.4.0"             // as in app.conf; the service may still be the one of before an update
     property bool old_: st !== null && st.version !== version_
 
     property bool lt: st !== null && st.cc === "LT"      // our own list: one price a day, no 98
@@ -202,7 +202,7 @@ Item {
                 if (x.price && x.m <= st.settings.radius * 1000) { if (!lo || x.price < lo) lo = x.price; if (x.price > hi) hi = x.price }
             }
             if (g.items.length) stars = numbered
-            low = lo; high = hi; favs = f; newestAt = late; newest = !late ? "" : day(late) === day(Date.now() / 1000) ? "Šiandienos kainos" : day(late) + " kainos"
+            low = lo; high = hi; favs = f; newestAt = late; newest = !late ? "" : day(late) === day(Date.now() / 1000) ? "Šiandienos kainos" + (late % 86400 ? ", " + Qt.formatTime(new Date(late * 1000), "HH:mm") : "") : day(late) + " kainos"
             got = g; near = n; cheap = c; sure = s; best = b; base_ = a; stamp = g.stamp; items = g.items
         })
     }

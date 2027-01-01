@@ -8,10 +8,11 @@
  * and p98 premium diesel, where the source tells them apart. */
 #include "app.h"
 #include "platform/platform.h"
+#include "net/net.h"
 
 const source OSM = { "osm", "OpenStreetMap", "", 0, "overpass-api.de", "", "OpenStreetMap contributors (ODbL)", 0, 1, 43200 };
 static const source PRICED[] = {
-  { "lt", "LEA", "LT", 0, "raw.githubusercontent.com", "EUR", "Lietuvos energetikos agentūra (LEA) ir degalinių įmonės; vietos: Registrų centras (CC BY 4.0) ir OpenStreetMap (ODbL)", 0, 0, 21600 },
+  { "lt", "LEA", "LT", 0, "api-degalukainos.ena.lt", "EUR", "Lietuvos energetikos agentūra (LEA) ir degalinių įmonės", 0, 0, 600 },
   { "fr", "Prix des carburants", "FR", 0, "data.economie.gouv.fr", "EUR", "Prix des carburants en France, data.economie.gouv.fr (Licence Ouverte)", 0, 1, 900 },
   { "at", "E-Control", "AT", 0, "api.e-control.at", "EUR", "Spritpreisrechner, E-Control", 0, 0, 900 },
   { "de", "Tankerkoenig", "DE", 0, "creativecommons.tankerkoenig.de", "EUR", "Tankerkoenig.de, MTS-K (CC BY 4.0)", "de", 0, 600 },
@@ -95,20 +96,113 @@ static js_node *json(const char *host, st_buf *path, const char *header, st_buf 
   return o;
 }
 
-/* ---- Lithuania: our own small list of the whole country, made every working day from the agency's file (kainos/kainos.py).
- * Nothing about where the car is goes into the question. ---------------------------------------------------------------- */
+/* ---- Lithuania: the agency's own list of the whole country. Since 2027 the stations have to report a new price at the moment
+ * it changes, so what is in it is what holds now, however long ago it was set. When the agency does not answer: our small list,
+ * made from the same prices a few times a day (kainos/kainos.py). Names, addresses and numbers are made as there, so that
+ * favourites and discounts fit both. Nothing about where the car is goes into the question. ------------------------------ */
+
+#define LT_LIVE "/api/v1/public/prices/latest"
+#define LT_SPARE "raw.githubusercontent.com"
+#define LT_LEAST 300                                  /* fewer: something is wrong with the answer */
+#define LT_FORGOTTEN (60u * 86400u)                   /* nobody has said anything for so long: then its real age counts */
 
 #ifndef LT_PATH
 #define LT_PATH "/Danas544/kuras_app/main/kainos/lt.json"
 #endif
 
-static int lithuania(const source *s, int diesel, stations *out, char *err, u32 errcap)
+static void tidy(char *out, u32 cap, const char *s)    /* one space between words, none at the ends */
+{
+  u32 n = 0;
+  for (; *s; s++) {
+    int blank = (u8)*s <= ' ';
+    if ((u8)*s == 0xC2 && (u8)s[1] == 0xA0) { blank = 1; s++; }
+    if (blank ? n && out[n - 1] != ' ' : 1) { if (n + 1 >= cap) break; out[n++] = blank ? ' ' : *s; }
+  }
+  if (n && out[n - 1] == ' ') n--;
+  out[n] = 0;
+}
+
+static u32 fnv(u32 h, const char *s) { for (; *s; s++) h = (h ^ (u8)*s) * 16777619u; return h; }
+
+static int ends(const char *s, const char *with) { u32 n = st_len(s), k = st_len(with); return n > k && st_eq(s + n - k, with); }
+
+static void chain_name(char *out, u32 cap, const char *firm)      /* "AB Orlen Baltics Retail" -> "Orlen" */
+{
+  static const char *KIND[] = { "UAB ", "AB ", "IĮ ", "MB ", "VĮ ", "BĮ ", "KB ", "ŽŪB ", "TŪB ", "ŽŪK " }, *TAIL[] = { " LT", " Lietuva", " Baltics Retail" }, *MARK[] = { " ", "\"", "„", "“" };
+  char t[120];
+  const char *s = firm;
+  u32 i, k;
+  for (i = 0; i < 10; i++) if (st_starts(s, KIND[i])) { s += st_len(KIND[i]); break; }
+  st_copy(t, sizeof t, s);
+  for (i = 0; i < 3; i++) if (ends(t, TAIL[i])) { t[st_len(t) - st_len(TAIL[i])] = 0; break; }
+  for (s = t, i = 0; i < 4; i++) {
+    k = st_len(MARK[i]);
+    if (st_starts(s, MARK[i])) { s += k; i = (u32)-1; }
+    else if (ends(s, MARK[i])) { t[st_len(t) - k] = 0; i = (u32)-1; }
+  }
+  st_copy(out, cap, *s ? s : firm);
+}
+
+static void street_first(char *out, u32 cap, const char *addr)    /* "Alytus, Kauno g. 73, 62107" -> "Kauno g. 73, Alytus" */
+{
+  char t[200], *part[6];
+  u32 n = 0, i, k;
+  st_copy(t, sizeof t, addr);
+  for (i = 0, part[n++] = t; t[i] && n < 6; i++) if (t[i] == ',') { t[i] = 0; part[n++] = t + i + 1; }
+  for (i = 0; i < n; i++) { while (*part[i] == ' ') part[i]++; for (k = st_len(part[i]); k && part[i][k - 1] == ' '; ) part[i][--k] = 0; }
+  k = st_len(part[n - 1]);
+  for (i = 0; i < 5 && i < k && st_isdigit(part[n - 1][k - 1 - i]); i++) {}
+  if (i == 5 && (k == 5 || part[n - 1][k - 6] == ' ' || part[n - 1][k - 6] == '-')) {      /* the postal code */
+    k -= 5;
+    if (k >= 3 && part[n - 1][k - 1] == '-') k -= 3;             /* LT- */
+    while (k && part[n - 1][k - 1] == ' ') k--;
+    part[n - 1][k] = 0;
+  }
+  while (n > 1 && !*part[n - 1]) n--;
+  if (n < 2) { st_copy(out, cap, part[0]); return; }
+  if (st_isdigit(part[n - 1][0])) { st_fmt(out, cap, "%s %s", part[n - 2], part[n - 1]); return; }      /* only a number: "Radikių k., 13" */
+  for (i = k = 0; part[0][i]; i++) k |= st_isdigit(part[0][i]);
+  if (k) st_fmt(out, cap, "%s, %s", part[0], part[n - 1]); else st_fmt(out, cap, "%s, %s", part[n - 1], part[n - 2]);
+}
+
+static int lithuania_live(const source *s, int diesel, stations *out, char *err, u32 errcap)
+{
+  st_buf p, b;
+  js_arena a;
+  js_node *o, *r;
+  u32 now = pl_unix(), all = 0;
+  sb_init(&p); sb_str(&p, LT_LIVE);
+  if (!(o = json(s->host, &p, 0, &b, &a, err, errcap))) return -1;
+  for (r = list_of(js_get(o, "data")); r; r = r->next) {
+    js_node *f = js_get(js_get(r, "prices"), diesel ? "dyzelinas" : "benzinas_95");
+    char firm[120], town[80], addr[200];
+    station t;
+    u32 set;
+    all++;
+    memset(&t, 0, sizeof t);
+    if (!(t.p95 = milli(js_real(f, "price", 0)))) continue;
+    set = iso_time(js_str(f, "submitted_at", ""));
+    t.w95 = set && now > set && now - set > LT_FORGOTTEN ? set : now;
+    tidy(firm, sizeof firm, js_str(js_get(r, "company"), "name", "")); tidy(town, sizeof town, js_str(r, "municipality", "")); tidy(addr, sizeof addr, js_str(r, "address", ""));
+    if (!*firm || !*addr) continue;
+    t.id = (fnv(fnv(fnv(fnv(fnv(2166136261u, firm), " | "), town), " | "), addr) & 0x7FFFFFFFu) | 1u;
+    t.lat = micro(js_real(r, "latitude", 999)); t.lon = micro(js_real(r, "longitude", 999));
+    t.premium = PREMIUM_YES;
+    chain_name(t.name, sizeof t.name, firm); street_first(t.addr, sizeof t.addr, addr);
+    put(out, &t);
+  }
+  js_free(&a); sb_free(&b);
+  if (all < LT_LEAST || !out->n) { st_copy(err, errcap, "The price list is not complete."); out->n = 0; return -1; }
+  return 0;
+}
+
+static int lithuania_spare(int diesel, stations *out, char *err, u32 errcap)
 {
   st_buf p, b;
   js_arena a;
   js_node *o, *r;
   sb_init(&p); sb_str(&p, LT_PATH);
-  if (!(o = json(s->host, &p, 0, &b, &a, err, errcap))) return -1;
+  if (!(o = json(LT_SPARE, &p, 0, &b, &a, err, errcap))) return -1;
   for (r = list_of(js_get(o, "s")); r; r = r->next) {
     station t;
     memset(&t, 0, sizeof t);
@@ -123,6 +217,15 @@ static int lithuania(const source *s, int diesel, stations *out, char *err, u32 
   js_free(&a); sb_free(&b);
   if (!out->n) { st_copy(err, errcap, "The price list is empty."); return -1; }
   return 0;
+}
+
+static int lithuania(const source *s, int diesel, stations *out, char *err, u32 errcap)
+{
+  if (!lithuania_live(s, diesel, out, err, errcap)) return 0;
+  if (http_stopped()) return -1;
+  pl_log("the agency's prices: %s The spare list is asked.", err);
+  permit_release();                                   /* one host at a time */
+  return lithuania_spare(diesel, out, err, errcap);
 }
 
 /* ---- France: 100 stations for each question, so the nearest and the cheapest are asked for one by one ------------- */

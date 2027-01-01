@@ -46,6 +46,12 @@ class Nuoroda(unittest.TestCase):
     def perziura(self, failas):
         return '<a href="https://view.officeapps.live.com/op/view.aspx?src=https%3A%2F%2Fwww.ena.lt%2F' + (self.KELIAS + failas).replace("/", "%2F") + '&amp;wdOrigin=BROWSELINK">'
 
+    def test_metu_failas(self):
+        metu = self.perziura("DK-2026.xlsx")
+        self.assertTrue(k.newest_link(metu).endswith("/DK-2026.xlsx"))
+        self.assertTrue(k.newest_link(self.perziura("DK-20261230.xlsx") + metu).endswith("/DK-2026.xlsx"))
+        self.assertTrue(k.newest_link(self.perziura("DK-20270104.xlsx") + metu).endswith("/DK-20270104.xlsx"))
+
     def test_datos_uzrasymai(self):
         for failas in ("DK-20261230.xlsx", "DK-2026-12-30.xlsx", "DK_2026.12.30.xlsx", "DK-20261230-1.xlsx"):
             puslapis = '<a href="' + self.KELIAS + 'DK-20261229.xlsx">' + self.perziura(failas)
@@ -53,6 +59,33 @@ class Nuoroda(unittest.TestCase):
 
     def test_be_nuorodos(self):
         with self.assertRaises(k.Problem): k.newest_link('<title>Kitas</title><a href="uploads/kita/ataskaita-20261230.xlsx">')
+
+
+class Dabartines(unittest.TestCase):
+    def atsakymas(self, n, diena="2026-12-01 08:00:00"):
+        return {"data": [{"company": {"name": "UAB  Pigu"}, "municipality": "Vilniaus m. sav.", "address": "Vilnius, Parko g. %d, 06118" % i, "latitude": 54.7, "longitude": 25.2,
+                          "prices": {"benzinas_95": {"price": 1.65, "submitted_at": diena}, "dyzelinas": {"price": None, "submitted_at": None}, "snd": None}} for i in range(n)]}
+
+    def test_kaina_galioja_kol_nepakeista(self):
+        fresh, last, where = k.live_prices(self.atsakymas(600), DIENA)
+        s = ("UAB Pigu", "Vilniaus m. sav.", "Vilnius, Parko g. 1, 06118")
+        self.assertEqual((len(fresh), fresh[s], k.iso(last), where[k.key(s)]), (600, {"b": (1.65, nr(DIENA))}, "2026-12-30", [54.7, 25.2, 2]))
+
+    def test_netinkami_atsakymai(self):
+        for a in (self.atsakymas(20), self.atsakymas(600, "2026-09-01 08:00:00"), {"data": [{}]}, {}, []):
+            with self.assertRaises(k.Problem): k.live_prices(a, DIENA)
+
+    def test_neveikiant_imamas_failas(self):
+        senas = k.fetch, k.file_prices
+        def fetch(url):
+            if url == k.LIVE: return b"<html>"
+            return b'<a href="uploads/x/DK-2026.xlsx">' if url == k.PAGE else b"failas"
+        def failas(blob): raise k.Problem("gautas " + blob.decode())
+        try:
+            k.fetch, k.file_prices = fetch, failas
+            with self.assertRaisesRegex(k.Problem, "gautas failas"): k.main([])
+        finally:
+            k.fetch, k.file_prices = senas
 
 
 class Sarasas(unittest.TestCase):

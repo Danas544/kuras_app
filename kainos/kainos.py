@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Lietuvos degalų kainos automobiliui.
 
-Paima naujausią Lietuvos energetikos agentūros (LEA) kainų failą, palieka po vieną naujausią kainą kiekvienai degalinei,
-prideda jos vietą ir įrašo mažą sąrašą lt.json, kurį skaito programa automobilyje.
+Paima dabar galiojančias kainas iš Lietuvos energetikos agentūros (LEA) ir įrašo mažą sąrašą lt.json. Automobilis kainas ima
+tiesiai iš agentūros, o šį sąrašą – tik kai ji neatsako. Jei agentūros sąsaja neveikia, imamas jos kainų failas (xlsx).
 
-    python kainos.py                    naujausias failas iš LEA svetainės
+    python kainos.py                    dabartinės kainos
     python kainos.py DK-20261229.xlsx   jau atsisiųstas failas
 
 Vietos imamos iš Adresų registro (Registrų centras, CC BY 4.0) vieną kartą ir saugomos vietos.json. Reikia tik Python 3.10+.
@@ -26,6 +26,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LIVE = "https://api-degalukainos.ena.lt/api/v1/public/prices/latest"
 PAGE = "https://www.ena.lt/dk-pr-pr-duomenys/"
 REGISTER = "https://boundaries.biip.lt/v1/addresses/search?srid=4326&size=50"
 AGENT = {"User-Agent": "kuras-app/1.0"}
@@ -50,6 +51,41 @@ def fetch(url, data=None, headers=None, tries=3):
             time.sleep(2 * (k + 1))
 
 
+# ---- LEA realaus laiko kainos -------------------------------------------------------------------------------------
+
+LIVE_FUELS = {"benzinas_95": "b", "dyzelinas": "d", "snd": "l"}
+FORGOTTEN_DAYS = 60                # degalinės praneša tik pasikeitusią kainą, todėl ir seniau nustatyta tebegalioja; bet ne amžinai
+
+
+def live_prices(answer, today=None):
+    """tas pats, ką grąžina newest_prices, ir degalinių vietos"""
+    today = today or datetime.date.today()
+    now, fresh, where = excel_day(today), {}, {}
+    try:
+        for r in answer["data"]:
+            s = (clean(r["company"]["name"]), clean(r["municipality"]), clean(r["address"]))
+            prices = {}
+            for fuel, p in (r["prices"] or {}).items():
+                if fuel not in LIVE_FUELS or not p or not p.get("price") or not 0.3 < float(p["price"]) < 5:
+                    continue
+                if now - excel_day(datetime.date.fromisoformat(p["submitted_at"][:10])) <= FORGOTTEN_DAYS:
+                    prices[LIVE_FUELS[fuel]] = (float(p["price"]), now)
+            y, x = float(r["latitude"] or 0), float(r["longitude"] or 0)
+            if prices and s[0] and s[2] and 53.8 < y < 56.6 and 20.8 < x < 27:
+                fresh[s] = prices
+                where[key(s)] = [round(y, 5), round(x, 5), 2]
+    except (KeyError, TypeError, ValueError, AttributeError) as e:
+        raise Problem("LEA sąsajos atsakymas kitoks nei anksčiau: %r" % e)
+    if len(fresh) < MIN_STATIONS:
+        raise Problem("LEA sąsajoje tik %d degalinės" % len(fresh))
+    return fresh, now, where
+
+
+def file_prices(blob):
+    fresh, last = newest_prices(read_rows(blob))
+    return fresh, last, places(list(fresh))
+
+
 # ---- LEA failas ---------------------------------------------------------------------------------------------------
 
 def newest_link(page):
@@ -58,8 +94,10 @@ def newest_link(page):
     for text in (page, urllib.parse.unquote(html.unescape(page))):
         for m in re.finditer(r"uploads/[^\"'<>&?]*?/(DK[^\"'<>&?/]*)\.xlsx", text, re.I):
             day = re.search(r"(20\d\d)\D?(\d\d)\D?(\d\d)", m.group(1))      # agentūra rašo ir DK-20261229, ir DK-2026-12-30
+            year = re.fullmatch(r"DK\D?(20\d\d)", m.group(1), re.I)           # metams pasibaigus lieka vienas viso laikotarpio failas DK-2026
+            day = "".join(day.groups()) if day else year.group(1) + "1231" if year else ""
             if day:
-                found["".join(day.groups())] = "https://www.ena.lt/" + urllib.parse.quote(urllib.parse.unquote(m.group(0)))
+                found[day] = "https://www.ena.lt/" + urllib.parse.quote(urllib.parse.unquote(m.group(0)))
     if not found:
         title = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
         raise Problem("LEA puslapyje nerasta kainų failo nuorodos (gauta %d ženklų, pavadinimas: %s)" % (len(page), clean(title.group(1)) if title else page[:200]))
@@ -331,14 +369,17 @@ def build(fresh, last, where):
 def main(argv):
     if argv:
         with open(argv[0], "rb") as f:
-            blob = f.read()
+            fresh, last, where = file_prices(f.read())
     else:
-        link = newest_link(fetch(PAGE).decode("utf-8", "replace"))
-        print("failas:", link)
-        blob = fetch(link)
-    fresh, last = newest_prices(read_rows(blob))
+        try:
+            fresh, last, where = live_prices(json.loads(fetch(LIVE)))
+        except (Problem, ValueError) as e:
+            print("realaus laiko kainų nėra (%s), imamas failas" % e)
+            link = newest_link(fetch(PAGE).decode("utf-8", "replace"))
+            print("failas:", link)
+            fresh, last, where = file_prices(fetch(link))
     print("degalinių su kaina: %d, naujausia diena: %s" % (len(fresh), iso(last)))
-    text, rows, missing = build(fresh, last, places(list(fresh)))
+    text, rows, missing = build(fresh, last, where)
     if len(rows) < MIN_STATIONS:
         raise Problem("sąraše tik %d degalinės: senas lt.json paliktas" % len(rows))
     old = load("lt.json", {}).get("date", "")

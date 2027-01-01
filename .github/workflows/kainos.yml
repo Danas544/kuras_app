@@ -1,8 +1,8 @@
-# Kiekvieną darbo dieną iš Lietuvos energetikos agentūros failo padaro mažą sąrašą kainos/lt.json, kurį skaito automobilis ir telefonas.
+# Kelis kartus per dieną įrašo Lietuvos energetikos agentūros kainas į kainos/lt.json: automobilis jį skaito, kai agentūra neatsako.
 name: kainos
 on:
   schedule:
-    - cron: "20 8,11 * * 1-5"        # UTC; agentūra naują failą įkelia iki 10 val. Lietuvos laiku, antras kartas – jei vėlavo
+    - cron: "20 4,8,12,16 * * *"     # UTC
   workflow_dispatch:
 permissions:
   contents: write

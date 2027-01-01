@@ -45,13 +45,31 @@ def lietuva():
     check("a price of three weeks ago is not the cheapest, and one without petrol is not listed", "Tik Dyzelinas" not in names, names)
     check("in euros, with who it is from", g["currency"] == "EUR" and "LEA" in g["credit"], g["credit"])
     check("letters survive", any("Žalgirio" in i["addr"] for i in g["items"]))
-    path = f.asked[0][0]; check("where the car is is not in the question", path == "/raw.githubusercontent.com/Danas544/kuras_app/main/kainos/lt.json" and not f.asked[0][1], f.asked[0])
+    path = f.asked[1][0]; check("where the car is is not in the question", path == "/raw.githubusercontent.com/Danas544/kuras_app/main/kainos/lt.json" and not f.asked[1][1] and f.hosts()[0] == LEA, f.asked[:2])
     check("the screen knows the country", u.get("state")["cc"] == "LT")
     u.post("set", key="grade", value="diesel"); g = u.stations(lambda g: g["diesel"] and g["loaded"]); check("diesel", marked(g, "cheapest")["price"] == 2049, marked(g, "cheapest"))
     u.post("set", key="grade", value="98"); g = u.stations(lambda g: g["no98"]); check("98: said that there is none, and 95 shown", marked(g, "cheapest")["price"] == 1599, marked(g, "cheapest"))
     u.post("set", key="grade", value="95"); u.stations(lambda g: g["priced"]); n = len(f.asked); u.post("place", name="Kaunas", lat=54899, lon=23900)
     g = u.stations(lambda g: marked(g, "nearest")["name"] == "Kauno Pigiausia"); check("Kaunas from the same list, without asking again", marked(g, "cheapest")["price"] == 1549 and len(f.asked) == n, (marked(g, "cheapest"), len(f.asked) - n))
     u.kill(); f.status[LT] = 500; u.start(); g = u.stations(lambda g: g["loaded"]); check("the list is there at once after a restart", g["priced"] and marked(g, "nearest")["name"] == "Kauno Pigiausia", marked(g, "nearest"))
+    u.end()
+
+
+@test
+def gyvos():
+    V = "Vilniaus m. sav."; rows = [("AB Orlen  Baltics Retail", V, "Vilnius, Žalgirio g. 1, 06118", 54.6880, 25.2800, 1.799, 2.199, 0), ("UAB Viada LT", V, "Vilnius, Parko g. 3A, LT-06118", 54.7100, 25.3000, 1.599, None, 30),
+        ("UAB „Sena“", V, "Kalnujų k. 1, 60191", 54.6900, 25.2700, 1.399, 1.899, 70)]
+    f, u = start({LEA: lea(rows), LT: lithuania(VILNIUS)}, "vilnius", link=True); g = u.stations(lambda g: g["priced"]); by = {i["name"]: i for i in g["items"]}
+    check("live: only the agency is asked, and not where the car is", f.hosts() == [LEA] and f.asked[0][0] == "/" + LEA + "/api/v1/public/prices/latest" and not f.asked[0][1], f.asked)
+    check("names and addresses as in the spare list", [(n, by[n]["addr"]) for n in ("Orlen", "Viada", "Sena")] == [("Orlen", "Žalgirio g. 1, Vilnius"), ("Viada", "Parko g. 3A, Vilnius"), ("Sena", "Kalnujų k. 1")], by)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "kainos")); import kainos
+    check("and the same number", by["Orlen"]["id"] == kainos.number_of(("AB Orlen Baltics Retail", V, "Vilnius, Žalgirio g. 1, 06118")), by["Orlen"])
+    check("a price set a month ago still holds and is the cheapest, one of 70 days is not", marked(g, "cheapest")["name"] == "Viada" and by["Viada"]["when"] > time.time() - 60 and by["Sena"]["when"] < time.time() - 60 * 86400, by)
+    rows[0] = rows[0][:5] + (1.499,) + rows[0][6:]; f.answer[LEA] = lea(rows); u.post("refresh"); g = u.stations(lambda g: marked(g, "cheapest")["price"] == 1499); check("a changed price is there after a refresh", marked(g, "cheapest")["name"] == "Orlen", g["items"][:3])
+    u.post("set", key="grade", value="diesel"); g = u.stations(lambda g: g["diesel"] and g["loaded"]); check("diesel, and not where there is none", marked(g, "nearest")["name"] == "Orlen" and "Viada" not in [i["name"] for i in g["items"]], g["items"][:3])
+    u.post("set", key="grade", value="95"); u.stations(lambda g: g["priced"] and not g["diesel"])
+    for what, bad in (("an answer cut short", lea(rows, 5)), ("another kind of answer", {"error": "x"})):
+        f.answer[LEA] = bad; n = len(f.asked); u.post("refresh"); u.until(lambda s: len(f.asked) >= n + 2); g = u.stations(lambda g: marked(g, "cheapest")["name"] == "Pigi Toliau"); check(what + ": the spare list", f.hosts()[n:n + 2] == [LEA, LT], f.hosts()[n:])
     u.end()
 
 

@@ -14,14 +14,14 @@ Item {
     function round(m) { return app.distance(m).replace(/[,.]0 /, " ") }
     function lay(items, km, r) {
         // taken from the start: the car, the letter of the north, and what the rings are called
-        var out = [], order = [], i, k, n, taken = [[-30, -30, 60, 60], [-18, -r, 36, 36], [-46, r - 34, 92, 32], [-46, r / 2 - 34, 92, 32]]
-        for (i = 0; i < items.length; i++) { order.push(i); out.push({ x: items[i].east / km / 1000 * r, y: -items[i].north / km / 1000 * r, seen: items[i].m <= km * 1020, tag: false, dx: 0, dy: 0 }) }
+        var out = [], order = [], least = -1, i, k, n, taken = [[-30, -30, 60, 60], [-18, -r, 36, 36], [-46, r - 34, 92, 32], [-46, r / 2 - 34, 92, 32]]
+        for (i = 0; i < items.length; i++) { order.push(i); out.push({ x: items[i].east / km / 1000 * r, y: -items[i].north / km / 1000 * r, seen: items[i].m <= km * 1020, tag: false, dx: 0, dy: 0 }); if (out[i].seen && items[i].price && (least < 0 || items[i].price < items[least].price)) least = i }
         function weight(s) { return s.cheapest ? 0 : s.nearest ? 1 : s.fav ? 2 : s.best ? 3 : s.price ? 4 + s.price / 1000 : 9 + s.m / 1000 }
         function free(b) { for (k = 0; k < taken.length; k++) if (b[0] < taken[k][0] + taken[k][2] && taken[k][0] < b[0] + b[2] && b[1] < taken[k][1] + taken[k][3] && taken[k][1] < b[1] + b[3]) return false; return true }
         order.sort(function (p, q) { return weight(items[p]) - weight(items[q]) })
         for (i = 0; i < order.length; i++) {
-            var o = out[order[i]], must = items[order[i]].cheapest || items[order[i]].nearest, tries = [[0, 0]]
-            for (n = 6; must && n <= 132; n += 6) { var out1 = o.y < 0 ? -n : n; tries.push([0, out1], [0, -out1]) }      // these two always show their price: as near to their dot as there is room
+            var o = out[order[i]], must = items[order[i]].cheapest || items[order[i]].nearest || order[i] === least, tries = [[0, 0]]
+            for (n = 6; must && n <= 132; n += 6) { var out1 = o.y < 0 ? -n : n; tries.push([0, out1], [0, -out1]) }      // these, and the cheapest of those in sight, always show their price: as near to their dot as there is room
             for (n = 0; o.seen && !o.tag && n < tries.length; n++) {
                 if (Math.abs(o.y + tries[n][1]) > r) continue
                 var box = [o.x + tries[n][0] - 66, o.y + tries[n][1] - 24, 132, 48]
